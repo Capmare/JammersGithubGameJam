@@ -161,6 +161,7 @@ private:
 	void AddEmoteMappings(class UEnhancedInputLocalPlayerSubsystem& Subsystem);
 	void PlayBackflip() { PlayEmote(BackflipAnim); }
 	void PlayScuba() { PlayEmote(ScubaAnim); }
+	void PlayTwerk() { PlayEmote(TwerkAnim); }
 	void StopEmote();
 	bool IsEmoting() const;
 	void ExitCrouch();
