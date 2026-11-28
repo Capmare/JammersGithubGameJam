@@ -200,6 +200,9 @@ private:
 	UPROPERTY(BlueprintReadWrite,EditAnywhere, meta=(AllowPrivateAccess="true"), Category = "CotS")
 	TObjectPtr<UAnimMontage> PickupAnim{};
 
+	UPROPERTY(BlueprintReadWrite,EditAnywhere, meta=(AllowPrivateAccess="true"), Category = "CotS")
+	TObjectPtr<UAnimMontage> TwerkAnim{};
+
 	// Root motion montage. It moves the character, so no physics jump is used
 	UPROPERTY(BlueprintReadWrite, EditAnywhere, meta=(AllowPrivateAccess="true"), Category = "CotS|Jump")
 	TObjectPtr<UAnimMontage> JumpAnim{};
