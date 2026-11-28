@@ -431,6 +431,8 @@ void APlayerCharacter::ThrowHeldItem()
 		Body->SetSimulatePhysics(true);
 		Body->SetPhysicsLinearVelocity(Direction * ThrowSpeed);
 	}
+
+	OnObjectPickedUp.Broadcast();
 }
 
 FVector APlayerCharacter::GetThrowDirection() const

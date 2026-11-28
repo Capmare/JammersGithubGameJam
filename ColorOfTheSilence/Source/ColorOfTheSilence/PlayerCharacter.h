@@ -30,6 +30,7 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnCotSStrugglePressed);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnCotSEscaped);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnCotSCaptureFailed);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnCotSQTEMissed, int32, Fails, int32, FailLimit);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnObjectPickedUp);
 
 enum class EPlayerWalkingStatus
 {
@@ -69,6 +70,11 @@ public:
 	void BeginPickedUp(AMonsterCharacter* Monster);
 	void EndPickedUp(bool bEscaped);
 
+
+	// Used for tutorial
+	UPROPERTY(BlueprintAssignable, Category = "Events")
+	FOnObjectPickedUp OnObjectPickedUp;
+	
 	UFUNCTION(BlueprintCallable, BlueprintPure, Category = "CotS|Grab")
 	bool IsPickedUp() const { return bPickedUp; }
 
@@ -182,6 +188,7 @@ private:
 	FVector GetThrowStart() const;
 
 	void StartAim();
+	
 	void ThrowHeldItem();
 	void CancelAim();
 
