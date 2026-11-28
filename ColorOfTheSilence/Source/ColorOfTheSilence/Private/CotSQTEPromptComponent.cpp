@@ -122,7 +122,7 @@ void UCotSQTEPromptComponent::SpawnPrompt(const TArray<FCotSUIButton>& Buttons)
 	Prompt->SetButton(Button);
 	Prompt->AddToViewport(PromptZOrder);
 	Prompt->SetAlignmentInViewport(FVector2D{0.5, 0.5});
-	Prompt->SetDesiredSizeInViewport(PromptSize);
+	Prompt->SetDesiredSizeInViewport(ToViewportSize(ButtonData->ButtonSize));
 
 	const FVector2D Viewport{UWidgetLayoutLibrary::GetViewportSize(this)};
 	const FVector2D Position{
@@ -150,14 +150,22 @@ void UCotSQTEPromptComponent::CheckPromptKeys(const APlayerController& PlayerCon
 		return;
 	}
 
-	const bool bWrongKey{Buttons.ContainsByPredicate([&](const FCotSUIButton& Button)
+	const FCotSUIButton* WrongButton{Buttons.FindByPredicate([&](const FCotSUIButton& Button)
 	{
 		return Button.Key != Next->Key && PlayerController.WasInputKeyJustPressed(Button.Key);
 	})};
-	if (!bWrongKey) return;
+	if (!WrongButton) return;
 
-	Next->bHit = true;
-	Next->EndTime = Now;
+	// A wrong key restarts the sequence: all prompts turn red, go away, and the speed goes back to the start
+	for (FCotSActivePrompt& Prompt : Prompts)
+	{
+		Prompt.bHit = true;
+		Prompt.EndTime = Now + WrongShowSeconds;
+		if (IsValid(Prompt.Widget)) Prompt.Widget->ShowWrong(WrongTint);
+	}
+	SpeedScale = 1.f;
+	NextSpawnTime = Now + WrongShowSeconds;
+	ShowWrongOverlay(*WrongButton, Now);
 	RegisterMiss(true);
 }
 
@@ -183,6 +191,42 @@ ECotSUIButtonPlatform UCotSQTEPromptComponent::GetPlatform() const
 	const FString Name{Device.HardwareDeviceIdentifier.ToString()};
 	const bool bPlayStation{Name.Contains(TEXT("Dual")) || Name.Contains(TEXT("PlayStation")) || Name.Contains(TEXT("PS4")) || Name.Contains(TEXT("PS5"))};
 	return bPlayStation ? ECotSUIButtonPlatform::PlayStation : ECotSUIButtonPlatform::Xbox;
+}
+
+// The icon of the wrong button shows big in the middle, and WrongOverlay shows on top of it
+void UCotSQTEPromptComponent::ShowWrongOverlay(const FCotSUIButton& WrongButton, const double Now)
+{
+	AddCenterImage(WrongButton.Pressed, PromptZOrder + 1, Now);
+	AddCenterImage(ButtonData->WrongOverlay, PromptZOrder + 2, Now);
+}
+
+void UCotSQTEPromptComponent::AddCenterImage(const FSlateBrush& Brush, const int32 ZOrder, const double Now)
+{
+	APlayerController* PlayerController{GetPlayerController()};
+	if (!PlayerController || !IsValid(Brush.GetResourceObject())) return;
+
+	UCotSButtonPromptWidget* Image{CreateWidget<UCotSButtonPromptWidget>(PlayerController, PromptWidgetClass)};
+	if (!Image) return;
+
+	FCotSUIButton Button{};
+	Button.Neutral = Brush;
+	Button.Pressed = Brush;
+	Image->SetButton(Button);
+	Image->ShowPressed();
+	Image->AddToViewport(ZOrder);
+	Image->SetAlignmentInViewport(FVector2D{0.5, 0.5});
+	Image->SetDesiredSizeInViewport(ToViewportSize(ButtonData->WrongOverlaySize));
+	Image->SetPositionInViewport(UWidgetLayoutLibrary::GetViewportSize(this) * 0.5, true);
+
+	// bHit is true, so the image never counts as a prompt to press or as a time out
+	Prompts.Add(FCotSActivePrompt{Image, FKey{}, Now + WrongShowSeconds, true});
+}
+
+FVector2D UCotSQTEPromptComponent::ToViewportSize(const FVector2D Size) const
+{
+	const float DpiScale{FMath::Max(UWidgetLayoutLibrary::GetViewportScale(this), KINDA_SMALL_NUMBER)};
+	const double ScreenScale{ButtonData->bSizeRelativeToScreen ? UWidgetLayoutLibrary::GetViewportSize(this).Y / 1080.0 : 1.0};
+	return Size * ScreenScale / DpiScale;
 }
 
 TOptional<ECotSUIButtonPlatform> UCotSQTEPromptComponent::ResolvePlatform() const

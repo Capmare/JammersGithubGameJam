@@ -23,6 +23,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "CotS|UI")
 	void ShowPressed();
 
+	// Stops the swap and tints the image. Full red keeps only the red part of the image
+	UFUNCTION(BlueprintCallable, Category = "CotS|UI")
+	void ShowWrong(FLinearColor Tint);
+
 protected:
 	virtual void NativeConstruct() override;
 	virtual void NativeDestruct() override;

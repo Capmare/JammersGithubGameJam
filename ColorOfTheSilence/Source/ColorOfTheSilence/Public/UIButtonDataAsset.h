@@ -45,6 +45,22 @@ public:
 	UFUNCTION(BlueprintCallable, BlueprintPure, Category = "CotS|UI")
 	TArray<FCotSUIButton> GetButtons(ECotSUIButtonPlatform Platform) const;
 
+	// The size of each button prompt
+	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "CotS|Global")
+	FVector2D ButtonSize{128.0, 128.0};
+
+	// On: ButtonSize and WrongOverlaySize are the sizes on a screen 1080 pixels high, and they scale with the screen height. Off: they are in screen pixels
+	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "CotS|Global")
+	bool bSizeRelativeToScreen{false};
+
+	// Shows in the middle of the screen after a wrong key, for example an X, on top of the icon of the wrong button
+	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "CotS|Global")
+	FSlateBrush WrongOverlay{};
+
+	// The size of the wrong button icon and of WrongOverlay
+	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "CotS|Global")
+	FVector2D WrongOverlaySize{512.0, 512.0};
+
 	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "CotS|PlayStation")
 	FCotSUIButton Cross{};
 
