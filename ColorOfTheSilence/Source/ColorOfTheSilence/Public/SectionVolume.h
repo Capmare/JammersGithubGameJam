@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "ThrowablePickup.h"
 #include "SectionVolume.generated.h"
 
 class UBoxComponent;
@@ -46,4 +47,8 @@ protected:
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "CotS", meta = (AllowPrivateAccess = "true"))
 	int32 Section{};
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "CotS", meta = (AllowPrivateAccess = "true"))
+	TSubclassOf<AThrowablePickup> ThrowablePickupClass{};
+
 };

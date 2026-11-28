@@ -11,6 +11,7 @@
 #include "GameFramework/Character.h"
 #include "MonsterCharacter.h"
 #include "CotSObjectiveSubsystem.h"
+#include "SectionVolume.h"
 
 
 UMainGameInstance::UMainGameInstance()
