@@ -302,7 +302,9 @@ void APlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCom
 	EnhancedInput->BindAction(InputReference->Aim, ETriggerEvent::Completed, this, &APlayerCharacter::CancelAim);
 	EnhancedInput->BindAction(InputReference->Aim, ETriggerEvent::Canceled, this, &APlayerCharacter::CancelAim);
 	EnhancedInput->BindAction(InputReference->Throw, ETriggerEvent::Started, this, &APlayerCharacter::ThrowHeldItem);
-	if (InputReference->Twerk) EnhancedInput->BindAction(InputReference->Twerk, ETriggerEvent::Started, this, &AplayerCharacter::PlayTwerk);
+
+	EnhancedInput->BindAction(InputReference->Twerk, ETriggerEvent::Started, this, &APlayerCharacter::PlayTwerk);
+
 	if (InputReference->Jump) EnhancedInput->BindAction(InputReference->Jump, ETriggerEvent::Started, this, &APlayerCharacter::StartJump);
 	ResolveEmoteActions();
 	if (BackflipAction) EnhancedInput->BindAction(BackflipAction, ETriggerEvent::Started, this, &APlayerCharacter::PlayBackflip);
