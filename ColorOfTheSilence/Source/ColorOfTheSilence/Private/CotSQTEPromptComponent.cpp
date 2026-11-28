@@ -99,7 +99,7 @@ void UCotSQTEPromptComponent::TickComponent(const float DeltaTime, const ELevelT
 	}
 	for (int32 Miss{}; Miss < TimedOut; ++Miss)
 	{
-		RegisterMiss();
+		RegisterMiss(false);
 		if (!IsComponentTickEnabled()) return;
 	}
 
@@ -158,14 +158,14 @@ void UCotSQTEPromptComponent::CheckPromptKeys(const APlayerController& PlayerCon
 
 	Next->bHit = true;
 	Next->EndTime = Now;
-	RegisterMiss();
+	RegisterMiss(true);
 }
 
-void UCotSQTEPromptComponent::RegisterMiss()
+void UCotSQTEPromptComponent::RegisterMiss(const bool bWrongKey)
 {
 	++Fails;
-	UE_LOG(LogTemp, Log, TEXT("QTE prompts: miss %d of %d"), Fails, FailLimit);
-	OnPromptMissed.Broadcast(Fails, FailLimit);
+	UE_LOG(LogTemp, Log, TEXT("QTE prompts: miss %d of %d (%s)"), Fails, FailLimit, bWrongKey ? TEXT("wrong key") : TEXT("time out"));
+	OnPromptMissed.Broadcast(Fails, FailLimit, bWrongKey);
 	if (Fails >= FailLimit) OnFailLimitReached.Broadcast();
 }
 

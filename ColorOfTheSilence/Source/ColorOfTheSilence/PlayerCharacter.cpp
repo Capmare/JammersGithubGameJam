@@ -62,7 +62,11 @@ void APlayerCharacter::BeginPlay()
 
 	QTEPrompts->OnPromptHit.AddUObject(this, &APlayerCharacter::Struggle);
 	QTEPrompts->OnFailLimitReached.AddUObject(this, &APlayerCharacter::FailStruggle);
-	QTEPrompts->OnPromptMissed.AddWeakLambda(this, [this](const int32 Fails, const int32 FailLimit) { OnQTEMissed.Broadcast(Fails, FailLimit); });
+	QTEPrompts->OnPromptMissed.AddWeakLambda(this, [this](const int32 Fails, const int32 FailLimit, const bool bWrongKey)
+	{
+		if (bWrongKey) ShowMissPaint();
+		OnQTEMissed.Broadcast(Fails, FailLimit);
+	});
 	GetCharacterMovement()->MaxWalkSpeedCrouched = CrouchingSpeed;
 	DefaultFieldOfView = PlayerCamera->FieldOfView;
 	DefaultArmLength = CameraBoom->TargetArmLength;
@@ -734,6 +738,12 @@ void APlayerCharacter::BeginPickedUp(AMonsterCharacter* Monster)
 
 	GetWorldTimerManager().PauseTimer(WorldSwapTimer);
 	SetSoundWorld(true);
+	if (IsValid(PaintEffect))
+	{
+		PaintEffect->SetPulsesBlocked(true);
+		PaintEffect->ResetPaintColor();
+		PaintEffect->Start();
+	}
 
 	OnPickedUp.Broadcast(Monster);
 	OnStruggleStarted.Broadcast(StruggleTimeLimit);
@@ -750,6 +760,11 @@ void APlayerCharacter::EndPickedUp(const bool bEscaped)
 	AMonsterCharacter* Monster{PickedUpBy.Get()};
 	PickedUpBy.Reset();
 
+	if (IsValid(PaintEffect))
+	{
+		PaintEffect->SetPulsesBlocked(false);
+		PaintEffect->ResetPaintColor();
+	}
 	SetSoundWorld(false);
 	GetWorldTimerManager().UnPauseTimer(WorldSwapTimer);
 
@@ -817,6 +832,13 @@ void APlayerCharacter::Struggle()
 		if (!bInterrupted && bPickedUp) PlayPickedUpLoop();
 	});
 	AnimInstance->Montage_SetEndDelegate(EndDelegate, HittingPickedUpAnim);
+}
+
+void APlayerCharacter::ShowMissPaint()
+{
+	if (!IsValid(PaintEffect)) return;
+
+	PaintEffect->FlashFull(MissPaintColor, MissPaintSeconds, MissPaintRiseSeconds);
 }
 
 void APlayerCharacter::FailStruggle()

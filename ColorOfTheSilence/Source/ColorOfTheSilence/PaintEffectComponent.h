@@ -48,6 +48,24 @@ public:
     UFUNCTION(BlueprintCallable, Category = "Paint")
     EPaintEffect GetPaintEffect() const { return PaintEffect; }
 
+    // Sets PaintColor in PaintCollection. The material must read PaintColor from MPC_Paint
+    UFUNCTION(BlueprintCallable, Category = "Paint")
+    void SetPaintColor(FLinearColor Color);
+
+    UFUNCTION(BlueprintCallable, Category = "Paint")
+    void ResetPaintColor() { SetPaintColor(DefaultPaintColor); }
+
+    // Sets the radius to 0, then grows the paint to full size in RiseSeconds in Color. After HoldSeconds the radius, the speed and the color go back to how they were
+    UFUNCTION(BlueprintCallable, Category = "Paint")
+    void FlashFull(FLinearColor Color, float HoldSeconds = 1.0f, float RiseSeconds = 0.4f);
+
+    // While true, PulseRadius does nothing, so a heartbeat ripple cannot shrink the full paint
+    UFUNCTION(BlueprintCallable, Category = "Paint")
+    void SetPulsesBlocked(bool bBlocked) { bPulsesBlocked = bBlocked; }
+
+protected:
+    virtual void BeginPlay() override;
+
 protected:
     UPROPERTY(EditAnywhere, Category = "Paint")
     TObjectPtr<UMaterialParameterCollection> PaintCollection;
@@ -72,6 +90,10 @@ protected:
     UPROPERTY(EditAnywhere, Category = "Paint", meta = (ClampMin = "0"))
     float PulseStartRadius = 600.0f;
 
+    // White keeps the grey look of the paint
+    UPROPERTY(EditAnywhere, Category = "Paint")
+    FLinearColor DefaultPaintColor = FLinearColor::White;
+
 private:
     void SetDirection(float newDirection);
     void SetScalar(FName name, float value);
@@ -94,6 +116,18 @@ private:
 
     // The limit and the speed that GetCurrentRadius uses right now. Start, Reverse and PulseRadius each
     // set their own values here, so a short pulse and the long ambient fade never share one speed.
+    bool bPulsesBlocked = false;
+
+    void EndFlash();
+
+    bool bFlashing = false;
+    FTimerHandle FlashTimer;
+    float SavedRadius = 0.0f;
+    float SavedDirection = -1.0f;
+    float SavedLimit = 0.0f;
+    float SavedSpeed = 0.0f;
+    EPaintEffect SavedEffect = EPaintEffect::Disabled;
+
     float ActiveLimit = 0.0f;
     float ActiveSpeed = 0.0f;
 };

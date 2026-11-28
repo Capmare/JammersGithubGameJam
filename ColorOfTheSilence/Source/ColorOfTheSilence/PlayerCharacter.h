@@ -151,6 +151,7 @@ private:
 	void Struggle();
 	void UpdateStruggle(float DeltaTime);
 	void FailStruggle();
+	void ShowMissPaint();
 	void DrainStruggle(float DeltaTime);
 	void PlayPickedUpLoop();
 	bool IsJumping() const;
@@ -370,6 +371,18 @@ private:
 	// Used when no menu has set a difficulty, for example when you play a level directly in the editor
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, meta=(AllowPrivateAccess="true"), Category = "CotS|QTE")
 	ECotSDifficulty QTEDifficulty{ECotSDifficulty::Normal};
+
+	// After a wrong QTE key the paint grows to full size in this color for MissPaintSeconds, then goes back
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, meta=(AllowPrivateAccess="true"), Category = "CotS|Grab")
+	FLinearColor MissPaintColor{FLinearColor::Red};
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, meta=(AllowPrivateAccess="true", ClampMin="0.05"), Category = "CotS|Grab")
+	float MissPaintSeconds{1.f};
+
+	// How long the red paint takes to grow from 0 to full size. Part of MissPaintSeconds
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, meta=(AllowPrivateAccess="true", ClampMin="0.05"), Category = "CotS|Grab")
+	float MissPaintRiseSeconds{0.4f};
+
 
 	bool bPaintActive{};
 	bool bWorldSwapping{};

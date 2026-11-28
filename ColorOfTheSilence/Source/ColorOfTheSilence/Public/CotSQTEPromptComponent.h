@@ -38,8 +38,8 @@ public:
 	// Fires once for each prompt the player hits. The player must hit the prompts in the order they appear
 	FSimpleMulticastDelegate OnPromptHit;
 
-	// Fires for a wrong key or a prompt that runs out of time. Gives the misses so far and the limit
-	TMulticastDelegate<void(int32, int32)> OnPromptMissed;
+	// Fires for a wrong key or a prompt that runs out of time. Gives the misses so far, the limit and true for a wrong key
+	TMulticastDelegate<void(int32, int32, bool)> OnPromptMissed;
 
 	FSimpleMulticastDelegate OnFailLimitReached;
 
@@ -61,7 +61,7 @@ private:
 	void SpawnPrompt(const TArray<FCotSUIButton>& Buttons);
 	void ClearPromptWidgets();
 	void CheckPromptKeys(const APlayerController& PlayerController, const TArray<FCotSUIButton>& Buttons, double Now);
-	void RegisterMiss();
+	void RegisterMiss(bool bWrongKey);
 	ECotSUIButtonPlatform GetPlatform() const;
 	// Falls back to the first platform that has buttons when the current one has none
 	TOptional<ECotSUIButtonPlatform> ResolvePlatform() const;
