@@ -7,6 +7,8 @@
 #include "Components/SphereComponent.h"
 #include "Animation/AnimationAsset.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Engine/SkeletalMesh.h"
+#include "UObject/ConstructorHelpers.h"
 #include "GameFramework/Pawn.h"
 #include "KeySpot.h"
 
@@ -20,6 +22,11 @@ AKeyPickup::AKeyPickup()
 	KeySkeletalMesh->SetupAttachment(KeyRoot);
 	KeySkeletalMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	KeySkeletalMesh->SetGenerateOverlapEvents(false);
+
+	static ConstructorHelpers::FObjectFinder<USkeletalMesh> KeyMeshFinder(TEXT("/Game/Characters/AdditionalAnim/R_Key.R_Key"));
+	static ConstructorHelpers::FObjectFinder<UAnimationAsset> WingFlapFinder(TEXT("/Game/Characters/AdditionalAnim/Anim_KeyWingFlap.Anim_KeyWingFlap"));
+	if (KeyMeshFinder.Succeeded()) KeySkeletalMesh->SetSkeletalMeshAsset(KeyMeshFinder.Object);
+	if (WingFlapFinder.Succeeded()) IdleAnim = WingFlapFinder.Object;
 
 	InteractVolume = CreateDefaultSubobject<USphereComponent>(TEXT("InteractVolume"));
 	InteractVolume->SetupAttachment(KeyRoot);
