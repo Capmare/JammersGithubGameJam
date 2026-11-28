@@ -161,6 +161,7 @@ private:
 	void AddEmoteMappings(class UEnhancedInputLocalPlayerSubsystem& Subsystem);
 	void PlayBackflip() { PlayEmote(BackflipAnim); }
 	void PlayScuba() { PlayEmote(ScubaAnim); }
+	void PlayTwerk() { PlayEmote(TwerkAnim); }
 	void StopEmote();
 	bool IsEmoting() const;
 	void ExitCrouch();
@@ -199,6 +200,9 @@ private:
 	
 	UPROPERTY(BlueprintReadWrite,EditAnywhere, meta=(AllowPrivateAccess="true"), Category = "CotS")
 	TObjectPtr<UAnimMontage> PickupAnim{};
+
+	UPROPERTY(BlueprintReadWrite,EditAnywhere, meta=(AllowPrivateAccess="true"), Category = "CotS")
+	TObjectPtr<UAnimMontage> TwerkAnim{};
 
 	// Root motion montage. It moves the character, so no physics jump is used
 	UPROPERTY(BlueprintReadWrite, EditAnywhere, meta=(AllowPrivateAccess="true"), Category = "CotS|Jump")

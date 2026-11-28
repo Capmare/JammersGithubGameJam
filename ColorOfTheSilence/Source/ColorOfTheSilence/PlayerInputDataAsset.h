@@ -59,5 +59,8 @@ public:
 	// Press to play the scuba emote
 	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "CotS|Emotes")
 	TObjectPtr<UInputAction> Scuba{};
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "CotS|Emotes")
+	TObjectPtr<UInputAction> Twerk{};
 	
 };
