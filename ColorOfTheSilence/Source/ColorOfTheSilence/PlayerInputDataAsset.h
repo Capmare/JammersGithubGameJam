@@ -51,5 +51,13 @@ public:
 	// Press to play the jump montage
 	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "CotS")
 	TObjectPtr<UInputAction> Jump{};
+
+	// Press to play the backflip emote
+	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "CotS|Emotes")
+	TObjectPtr<UInputAction> Backflip{};
+
+	// Press to play the scuba emote
+	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "CotS|Emotes")
+	TObjectPtr<UInputAction> Scuba{};
 	
 };

@@ -5,7 +5,10 @@
 
 #include "CotSObjectiveSubsystem.h"
 #include "Components/SphereComponent.h"
-#include "Components/StaticMeshComponent.h"
+#include "Animation/AnimationAsset.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Engine/SkeletalMesh.h"
+#include "UObject/ConstructorHelpers.h"
 #include "GameFramework/Pawn.h"
 #include "KeySpot.h"
 
@@ -14,10 +17,16 @@ AKeyPickup::AKeyPickup()
 	KeyRoot = CreateDefaultSubobject<USceneComponent>(TEXT("KeyRoot"));
 	SetRootComponent(KeyRoot);
 
-	KeyMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("KeyMesh"));
-	KeyMesh->SetupAttachment(KeyRoot);
-	KeyMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	KeyMesh->SetGenerateOverlapEvents(false);
+	// A new name, so the old static mesh settings in BP_KeyPickup do not load into a component of another class
+	KeySkeletalMesh = CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("KeySkeletalMesh"));
+	KeySkeletalMesh->SetupAttachment(KeyRoot);
+	KeySkeletalMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	KeySkeletalMesh->SetGenerateOverlapEvents(false);
+
+	static ConstructorHelpers::FObjectFinder<USkeletalMesh> KeyMeshFinder(TEXT("/Game/Characters/AdditionalAnim/R_Key.R_Key"));
+	static ConstructorHelpers::FObjectFinder<UAnimationAsset> WingFlapFinder(TEXT("/Game/Characters/AdditionalAnim/Anim_KeyWingFlap.Anim_KeyWingFlap"));
+	if (KeyMeshFinder.Succeeded()) KeySkeletalMesh->SetSkeletalMeshAsset(KeyMeshFinder.Object);
+	if (WingFlapFinder.Succeeded()) IdleAnim = WingFlapFinder.Object;
 
 	InteractVolume = CreateDefaultSubobject<USphereComponent>(TEXT("InteractVolume"));
 	InteractVolume->SetupAttachment(KeyRoot);
@@ -35,6 +44,13 @@ void AKeyPickup::BeginPlay()
 	Super::BeginPlay();
 
 	InteractVolume->SetSphereRadius(InteractRadius);
+	KeySkeletalMesh->SetBoundsScale(KeyBoundsScale);
+	UAnimationAsset* Anim{IdleAnim ? IdleAnim.Get() : KeySkeletalMesh->AnimationData.AnimToPlay.Get()};
+	if (Anim && KeySkeletalMesh->GetSkeletalMeshAsset())
+	{
+		KeySkeletalMesh->PlayAnimation(Anim, true);
+		UE_LOG(LogCotS, Log, TEXT("Key '%s' loops %s on %s."), *GetName(), *Anim->GetName(), *GetNameSafe(KeySkeletalMesh->GetSkeletalMeshAsset()));
+	}
 }
 
 void AKeyPickup::PickUp_Implementation(AActor* Interactor)

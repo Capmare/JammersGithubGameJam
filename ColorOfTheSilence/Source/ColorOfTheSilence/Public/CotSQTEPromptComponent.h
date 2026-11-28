@@ -38,8 +38,8 @@ public:
 	// Fires once for each prompt the player hits. The player must hit the prompts in the order they appear
 	FSimpleMulticastDelegate OnPromptHit;
 
-	// Fires for a wrong key or a prompt that runs out of time. Gives the misses so far and the limit
-	TMulticastDelegate<void(int32, int32)> OnPromptMissed;
+	// Fires for a wrong key or a prompt that runs out of time. Gives the misses so far, the limit and true for a wrong key
+	TMulticastDelegate<void(int32, int32, bool)> OnPromptMissed;
 
 	FSimpleMulticastDelegate OnFailLimitReached;
 
@@ -59,9 +59,13 @@ protected:
 
 private:
 	void SpawnPrompt(const TArray<FCotSUIButton>& Buttons);
+	void ShowWrongOverlay(const FCotSUIButton& WrongButton, double Now);
+	void AddCenterImage(const FSlateBrush& Brush, int32 ZOrder, double Now);
+	// Turns a size from the data asset into the size that SetDesiredSizeInViewport needs
+	FVector2D ToViewportSize(FVector2D Size) const;
 	void ClearPromptWidgets();
 	void CheckPromptKeys(const APlayerController& PlayerController, const TArray<FCotSUIButton>& Buttons, double Now);
-	void RegisterMiss();
+	void RegisterMiss(bool bWrongKey);
 	ECotSUIButtonPlatform GetPlatform() const;
 	// Falls back to the first platform that has buttons when the current one has none
 	TOptional<ECotSUIButtonPlatform> ResolvePlatform() const;
@@ -79,10 +83,6 @@ private:
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, meta = (AllowPrivateAccess = "true"), Category = "CotS|QTE")
 	ECotSUIButtonPlatform Platform{ECotSUIButtonPlatform::PC};
-
-	// In screen pixels
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, meta = (AllowPrivateAccess = "true"), Category = "CotS|QTE")
-	FVector2D PromptSize{128.0, 128.0};
 
 	// Part of the screen at each edge where no prompt spawns. 0.15 is 15%
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, meta = (AllowPrivateAccess = "true", ClampMin = "0", ClampMax = "0.45"), Category = "CotS|QTE")
@@ -106,6 +106,13 @@ private:
 
 	// A copy of Easy, Normal or Hard, taken when the struggle starts
 	FCotSQTEDifficulty Active{};
+
+	// After a wrong key, all prompts show in this tint for WrongShowSeconds, then the sequence starts again
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, meta = (AllowPrivateAccess = "true"), Category = "CotS|QTE")
+	FLinearColor WrongTint{FLinearColor::Red};
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, meta = (AllowPrivateAccess = "true", ClampMin = "0"), Category = "CotS|QTE")
+	float WrongShowSeconds{0.4f};
 
 	UPROPERTY(Transient)
 	TArray<FCotSActivePrompt> Prompts{};

@@ -5,6 +5,7 @@
 #include "GameFramework/Pawn.h"
 #include "Kismet/GameplayStatics.h"
 #include "Kismet/KismetMaterialLibrary.h"
+#include "TimerManager.h"
 
 namespace
 {
@@ -29,6 +30,18 @@ void UPaintEffectComponent::TickComponent(const float DeltaTime, const ELevelTic
     if (PaintEffect == EPaintEffect::Enabled) UpdateCenter();
 }
 
+void UPaintEffectComponent::BeginPlay()
+{
+    Super::BeginPlay();
+    ResetPaintColor();
+}
+
+void UPaintEffectComponent::SetPaintColor(const FLinearColor Color)
+{
+    if (!PaintCollection) return;
+    UKismetMaterialLibrary::SetVectorParameterValue(this, PaintCollection, TEXT("PaintColor"), Color);
+}
+
 void UPaintEffectComponent::Start()
 {
     if (!PaintCollection)
@@ -38,6 +51,7 @@ void UPaintEffectComponent::Start()
     }
 
     UE_LOG(LogPaintEffect, Log, TEXT("%s: Paint effect started."), *GetNameSafe(GetOwner()));
+    EndFlash();
 
     // A heartbeat pulse may have left ActiveLimit/ActiveSpeed at its own short, small values.
     // The ambient grow must use MaxRadius and Duration, not whatever a pulse last used.
@@ -59,6 +73,7 @@ void UPaintEffectComponent::Start()
 
 void UPaintEffectComponent::Reverse()
 {
+    EndFlash();
     // The world turns off at the ambient speed, even right after a heartbeat pulse.
     UseAmbientSpeed();
     SetDirection(-1.0f);
@@ -68,6 +83,8 @@ void UPaintEffectComponent::Reverse()
 
 void UPaintEffectComponent::PulseRadius(float NewRadius, float RiseSeconds)
 {
+    if (bPulsesBlocked || bFlashing) return;
+
     if (!PaintCollection)
     {
         UE_LOG(LogPaintEffect, Warning, TEXT("%s: PaintCollection is not set. The pulse does nothing."), *GetNameSafe(GetOwner()));
@@ -112,6 +129,70 @@ void UPaintEffectComponent::PulseRadius(float NewRadius, float RiseSeconds)
     SetScalar(TEXT("EffectDirection"), Direction);
     SetScalar(TEXT("EffectEnabled"), 1.0f);
     PaintEffect = EPaintEffect::Enabled;
+}
+
+void UPaintEffectComponent::FlashFull(const FLinearColor Color, const float HoldSeconds, const float RiseSeconds)
+{
+    UWorld* world = GetWorld();
+    if (!PaintCollection || !world) return;
+
+    if (!bFlashing)
+    {
+        SavedRadius    = GetCurrentRadius();
+        SavedDirection = Direction;
+        SavedLimit     = ActiveLimit;
+        SavedSpeed     = ActiveSpeed;
+        SavedEffect    = PaintEffect;
+        bFlashing      = true;
+    }
+
+    UpdateCenter();
+    SetPaintColor(Color);
+
+    // infinite, so the sky is painted too once the radius passes MaxRadius
+    ActiveLimit = NoLimit;
+    ActiveSpeed = CotSPaintReveal::PulseSpeed(MaxRadius, RiseSeconds);
+    SetScalar(TEXT("EffectMaxRadius"), MaxRadius);
+    SetScalar(TEXT("EffectInfinite"), 1.0f);
+    SetScalar(TEXT("EffectEnabled"), 1.0f);
+
+    // the flash always starts again from 0, so the red paint grows out from the player
+    RadiusAtChange = 0.0f;
+    ChangeTime     = world->GetTimeSeconds();
+    Direction      = 1.0f;
+    SetScalar(TEXT("EffectRadiusAtChange"), RadiusAtChange);
+    SetScalar(TEXT("EffectChangeTime"), ChangeTime);
+    SetScalar(TEXT("EffectDirection"), Direction);
+    SetScalar(TEXT("EffectSpeed"), ActiveSpeed);
+    PaintEffect = EPaintEffect::Enabled;
+
+    world->GetTimerManager().SetTimer(FlashTimer, this, &UPaintEffectComponent::EndFlash, FMath::Max(HoldSeconds, 0.01f), false);
+}
+
+void UPaintEffectComponent::EndFlash()
+{
+    if (!bFlashing) return;
+    bFlashing = false;
+
+    UWorld* world = GetWorld();
+    if (!world) return;
+    world->GetTimerManager().ClearTimer(FlashTimer);
+
+    ActiveLimit = SavedLimit;
+    ActiveSpeed = SavedSpeed;
+    const bool bWasInfinite = SavedLimit >= NoLimit;
+    SetScalar(TEXT("EffectMaxRadius"), bWasInfinite ? MaxRadius : SavedLimit);
+    SetScalar(TEXT("EffectInfinite"), bWasInfinite ? 1.0f : 0.0f);
+
+    RadiusAtChange = SavedRadius;
+    ChangeTime     = world->GetTimeSeconds();
+    Direction      = SavedDirection;
+    SetScalar(TEXT("EffectRadiusAtChange"), RadiusAtChange);
+    SetScalar(TEXT("EffectChangeTime"), ChangeTime);
+    SetScalar(TEXT("EffectDirection"), Direction);
+    SetScalar(TEXT("EffectSpeed"), ActiveSpeed);
+    PaintEffect = SavedEffect;
+    ResetPaintColor();
 }
 
 float UPaintEffectComponent::GetCurrentRadius() const

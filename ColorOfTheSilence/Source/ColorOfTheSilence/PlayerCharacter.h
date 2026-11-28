@@ -17,6 +17,7 @@ class UCotSQTEPromptComponent;
 class UCotSButtonPromptWidget;
 class UUIButtonDataAsset;
 class UInputMappingContext;
+class UInputAction;
 class USceneComponent;
 class USoundBase;
 class UAnimSequenceBase;
@@ -151,9 +152,17 @@ private:
 	void Struggle();
 	void UpdateStruggle(float DeltaTime);
 	void FailStruggle();
+	void ShowMissPaint();
 	void DrainStruggle(float DeltaTime);
 	void PlayPickedUpLoop();
 	bool IsJumping() const;
+	void PlayEmote(UAnimSequenceBase* Anim);
+	void ResolveEmoteActions();
+	void AddEmoteMappings(class UEnhancedInputLocalPlayerSubsystem& Subsystem);
+	void PlayBackflip() { PlayEmote(BackflipAnim); }
+	void PlayScuba() { PlayEmote(ScubaAnim); }
+	void StopEmote();
+	bool IsEmoting() const;
 	void ExitCrouch();
 	void StartCalm();
 	void StopCalm();
@@ -194,6 +203,41 @@ private:
 	// Root motion montage. It moves the character, so no physics jump is used
 	UPROPERTY(BlueprintReadWrite, EditAnywhere, meta=(AllowPrivateAccess="true"), Category = "CotS|Jump")
 	TObjectPtr<UAnimMontage> JumpAnim{};
+
+	// A montage or a plain animation. A plain animation plays on EmoteSlotName
+	UPROPERTY(BlueprintReadWrite, EditAnywhere, meta=(AllowPrivateAccess="true"), Category = "CotS|Emotes")
+	TObjectPtr<UAnimSequenceBase> BackflipAnim{};
+
+	UPROPERTY(BlueprintReadWrite, EditAnywhere, meta=(AllowPrivateAccess="true"), Category = "CotS|Emotes")
+	TObjectPtr<UAnimSequenceBase> ScubaAnim{};
+
+	UPROPERTY(BlueprintReadWrite, EditAnywhere, meta=(AllowPrivateAccess="true"), Category = "CotS|Emotes")
+	FName EmoteSlotName{TEXT("DefaultSlot")};
+
+	UPROPERTY(BlueprintReadWrite, EditAnywhere, meta=(AllowPrivateAccess="true", ClampMin="0"), Category = "CotS|Emotes")
+	float EmoteBlendSeconds{0.2f};
+
+	UPROPERTY(Transient)
+	TObjectPtr<UAnimMontage> EmoteMontage{};
+
+	// How fast the camera turns to the front of the player during an emote. Lower is slower
+	UPROPERTY(BlueprintReadWrite, EditAnywhere, meta=(AllowPrivateAccess="true", ClampMin="0.1"), Category = "CotS|Emotes")
+	float EmoteCameraTurnSpeed{5.f};
+
+	UPROPERTY(BlueprintReadWrite, EditAnywhere, meta=(AllowPrivateAccess="true"), Category = "CotS|Emotes")
+	TArray<FKey> BackflipKeys{};
+
+	UPROPERTY(BlueprintReadWrite, EditAnywhere, meta=(AllowPrivateAccess="true"), Category = "CotS|Emotes")
+	TArray<FKey> ScubaKeys{};
+
+	UPROPERTY(Transient)
+	TObjectPtr<UInputAction> BackflipAction{};
+
+	UPROPERTY(Transient)
+	TObjectPtr<UInputAction> ScubaAction{};
+
+	UPROPERTY(Transient)
+	TObjectPtr<UInputMappingContext> EmoteMappingContext{};
 
 	UPROPERTY(BlueprintReadWrite, EditAnywhere, meta=(AllowPrivateAccess="true"), Category = "CotS|Grab")
 	TObjectPtr<UAnimMontage> PickedUpAnim{};
@@ -370,6 +414,18 @@ private:
 	// Used when no menu has set a difficulty, for example when you play a level directly in the editor
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, meta=(AllowPrivateAccess="true"), Category = "CotS|QTE")
 	ECotSDifficulty QTEDifficulty{ECotSDifficulty::Normal};
+
+	// After a wrong QTE key the paint grows to full size in this color for MissPaintSeconds, then goes back
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, meta=(AllowPrivateAccess="true"), Category = "CotS|Grab")
+	FLinearColor MissPaintColor{FLinearColor::Red};
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, meta=(AllowPrivateAccess="true", ClampMin="0.05"), Category = "CotS|Grab")
+	float MissPaintSeconds{1.f};
+
+	// How long the red paint takes to grow from 0 to full size. Part of MissPaintSeconds
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, meta=(AllowPrivateAccess="true", ClampMin="0.05"), Category = "CotS|Grab")
+	float MissPaintRiseSeconds{0.4f};
+
 
 	bool bPaintActive{};
 	bool bWorldSwapping{};

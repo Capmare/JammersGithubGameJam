@@ -6,6 +6,7 @@
 void UCotSButtonPromptWidget::SetButton(const FCotSUIButton& NewButton)
 {
 	Button = NewButton;
+	if (Img) Img->SetColorAndOpacity(FLinearColor::White);
 	StartSwap();
 }
 
@@ -36,6 +37,12 @@ void UCotSButtonPromptWidget::ShowPressed()
 	if (const UWorld* World{GetWorld()}) World->GetTimerManager().ClearTimer(SwapTimer);
 	bShowsPressed = true;
 	if (Img) Img->SetBrush(Button.Pressed);
+}
+
+void UCotSButtonPromptWidget::ShowWrong(const FLinearColor Tint)
+{
+	if (const UWorld* World{GetWorld()}) World->GetTimerManager().ClearTimer(SwapTimer);
+	if (Img) Img->SetColorAndOpacity(Tint);
 }
 
 void UCotSButtonPromptWidget::Swap()

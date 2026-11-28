@@ -15,6 +15,8 @@
 #include "GameFramework/SpringArmComponent.h"
 #include "InputActionValue.h"
 #include "InputMappingContext.h"
+#include "InputAction.h"
+#include "UObject/ConstructorHelpers.h"
 #include "PaintEffectComponent.h"
 #include "CotSHeartbeatComponent.h"
 #include "CotSQTEPromptComponent.h"
@@ -32,6 +34,13 @@
 APlayerCharacter::APlayerCharacter()
 {
 	PrimaryActorTick.bCanEverTick = true;
+
+	BackflipKeys = {EKeys::One, EKeys::Gamepad_DPad_Down};
+	ScubaKeys = {EKeys::Two, EKeys::Gamepad_DPad_Left};
+	static ConstructorHelpers::FObjectFinder<UAnimSequenceBase> BackflipFinder(TEXT("/Game/Characters/Player/Anim_Player_BackFlip_Montage.Anim_Player_BackFlip_Montage"));
+	static ConstructorHelpers::FObjectFinder<UAnimSequenceBase> ScubaFinder(TEXT("/Game/Characters/Player/Anim_Player_Scuba_Montage.Anim_Player_Scuba_Montage"));
+	if (BackflipFinder.Succeeded()) BackflipAnim = BackflipFinder.Object;
+	if (ScubaFinder.Succeeded()) ScubaAnim = ScubaFinder.Object;
 
 	bUseControllerRotationYaw = true;
 	GetCharacterMovement()->bOrientRotationToMovement = false;
@@ -62,7 +71,11 @@ void APlayerCharacter::BeginPlay()
 
 	QTEPrompts->OnPromptHit.AddUObject(this, &APlayerCharacter::Struggle);
 	QTEPrompts->OnFailLimitReached.AddUObject(this, &APlayerCharacter::FailStruggle);
-	QTEPrompts->OnPromptMissed.AddWeakLambda(this, [this](const int32 Fails, const int32 FailLimit) { OnQTEMissed.Broadcast(Fails, FailLimit); });
+	QTEPrompts->OnPromptMissed.AddWeakLambda(this, [this](const int32 Fails, const int32 FailLimit, const bool bWrongKey)
+	{
+		if (bWrongKey) ShowMissPaint();
+		OnQTEMissed.Broadcast(Fails, FailLimit);
+	});
 	GetCharacterMovement()->MaxWalkSpeedCrouched = CrouchingSpeed;
 	DefaultFieldOfView = PlayerCamera->FieldOfView;
 	DefaultArmLength = CameraBoom->TargetArmLength;
@@ -75,12 +88,32 @@ void APlayerCharacter::BeginPlay()
 		PlayerController->PlayerCameraManager->ViewPitchMin = MinCameraPitch;
 		PlayerController->PlayerCameraManager->ViewPitchMax = MaxCameraPitch;
 	}
-	if (!PlayerController || !InputMappingReference) return;
+	if (!PlayerController) return;
 
 	if (auto* Subsystem{ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(PlayerController->GetLocalPlayer())})
 	{
-		Subsystem->AddMappingContext(InputMappingReference, 0);
+		if (InputMappingReference) Subsystem->AddMappingContext(InputMappingReference, 0);
+		AddEmoteMappings(*Subsystem);
 	}
+}
+
+// The project actions are the fallback, so the emotes work before DA_PlayerInput has its slots set
+void APlayerCharacter::ResolveEmoteActions()
+{
+	if (!BackflipAction) BackflipAction = InputReference && InputReference->Backflip ? InputReference->Backflip.Get() : LoadObject<UInputAction>(nullptr, TEXT("/Game/Native/Input/IA_Backflip.IA_Backflip"));
+	if (!ScubaAction) ScubaAction = InputReference && InputReference->Scuba ? InputReference->Scuba.Get() : LoadObject<UInputAction>(nullptr, TEXT("/Game/Native/Input/IA_Scuba.IA_Scuba"));
+}
+
+void APlayerCharacter::AddEmoteMappings(UEnhancedInputLocalPlayerSubsystem& Subsystem)
+{
+	ResolveEmoteActions();
+	if (!EmoteMappingContext) EmoteMappingContext = NewObject<UInputMappingContext>(this, TEXT("EmoteMappingContext"));
+
+	EmoteMappingContext->UnmapAll();
+	for (const FKey& Key : BackflipKeys) if (BackflipAction && Key.IsValid()) EmoteMappingContext->MapKey(BackflipAction, Key);
+	for (const FKey& Key : ScubaKeys) if (ScubaAction && Key.IsValid()) EmoteMappingContext->MapKey(ScubaAction, Key);
+	Subsystem.AddMappingContext(EmoteMappingContext, 1);
+	UE_LOG(LogCotS, Log, TEXT("Emote keys mapped: backflip action %s (%d keys), scuba action %s (%d keys)"), *GetNameSafe(BackflipAction), BackflipKeys.Num(), *GetNameSafe(ScubaAction), ScubaKeys.Num());
 }
 
 void APlayerCharacter::Tick(float DeltaTime)
@@ -130,7 +163,19 @@ void APlayerCharacter::UpdateCrouchCamera(const float DeltaTime)
 
 void APlayerCharacter::UpdateCrouchOrbit(const float DeltaTime)
 {
-	if (bIsCrouched) bCameraReturning = true;
+	if (IsEmoting())
+	{
+		// The camera turns to face the player. After the emote the return below turns it back behind the player
+		bCameraReturning = true;
+		if (AController* PlayerController{GetController()})
+		{
+			FRotator Control{PlayerController->GetControlRotation()};
+			const float FrontYaw{static_cast<float>(GetActorRotation().Yaw) + 180.f};
+			Control.Yaw = FMath::FInterpTo(Control.Yaw, Control.Yaw + FRotator::NormalizeAxis(FrontYaw - Control.Yaw), DeltaTime, EmoteCameraTurnSpeed);
+			PlayerController->SetControlRotation(Control);
+		}
+	}
+	else if (bIsCrouched) bCameraReturning = true;
 	else if (bCameraReturning)
 	{
 		if (AController* PlayerController{GetController()})
@@ -258,12 +303,15 @@ void APlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCom
 	EnhancedInput->BindAction(InputReference->Aim, ETriggerEvent::Canceled, this, &APlayerCharacter::CancelAim);
 	EnhancedInput->BindAction(InputReference->Throw, ETriggerEvent::Started, this, &APlayerCharacter::ThrowHeldItem);
 	if (InputReference->Jump) EnhancedInput->BindAction(InputReference->Jump, ETriggerEvent::Started, this, &APlayerCharacter::StartJump);
+	ResolveEmoteActions();
+	if (BackflipAction) EnhancedInput->BindAction(BackflipAction, ETriggerEvent::Started, this, &APlayerCharacter::PlayBackflip);
+	if (ScubaAction) EnhancedInput->BindAction(ScubaAction, ETriggerEvent::Started, this, &APlayerCharacter::PlayScuba);
 }
 
 void APlayerCharacter::ApplyMovementInput(const FInputActionValue& Value)
 {
 	if (bPickedUp) return;
-	if (bCalm || bAiming || IsTiredPausing() || IsJumping() || IsStandingUp()) return;
+	if (bCalm || bAiming || IsTiredPausing() || IsJumping() || IsStandingUp() || IsEmoting()) return;
 
 	const FVector2D Clamped{Value.Get<FVector2D>().GetClampedToMaxSize(1.0)};
 	if (!Clamped.IsNearlyZero() && GetWorld()->GetTimeSeconds() - CrouchStartTime > CrouchMoveGraceSeconds) ExitCrouch();
@@ -456,6 +504,42 @@ bool APlayerCharacter::IsJumping() const
 {
 	const UAnimInstance* AnimInstance{GetMesh()->GetAnimInstance()};
 	return JumpAnim && AnimInstance && AnimInstance->Montage_IsPlaying(JumpAnim);
+}
+
+void APlayerCharacter::PlayEmote(UAnimSequenceBase* Anim)
+{
+	UAnimInstance* AnimInstance{GetMesh()->GetAnimInstance()};
+	if (!Anim || !AnimInstance || bPickedUp || bAiming || bCalm || bIsCrouched || IsTiredPausing() || IsJumping() || IsStandingUp() || IsEmoting() || GetCharacterMovement()->IsFalling())
+	{
+		UE_LOG(LogCotS, Log, TEXT("Emote blocked: anim %s, anim instance %d, picked up %d, aiming %d, calm %d, crouched %d, tired %d, jumping %d, standing up %d, emoting %d, falling %d"),
+			*GetNameSafe(Anim), AnimInstance != nullptr, bPickedUp, bAiming, bCalm, bIsCrouched, IsTiredPausing(), IsJumping(), IsStandingUp(), IsEmoting(), GetCharacterMovement()->IsFalling());
+		return;
+	}
+
+	GetCharacterMovement()->StopMovementImmediately();
+	// A montage plays on its own slot. Only a plain animation needs the dynamic montage on EmoteSlotName
+	if (UAnimMontage* Montage{Cast<UAnimMontage>(Anim)})
+	{
+		EmoteMontage = AnimInstance->Montage_Play(Montage) > 0.f ? Montage : nullptr;
+	}
+	else
+	{
+		EmoteMontage = AnimInstance->PlaySlotAnimationAsDynamicMontage(Anim, EmoteSlotName, EmoteBlendSeconds, EmoteBlendSeconds);
+	}
+	UE_LOG(LogCotS, Log, TEXT("Emote %s plays: %s"), *Anim->GetName(), EmoteMontage ? TEXT("ok") : TEXT("failed"));
+}
+
+void APlayerCharacter::StopEmote()
+{
+	UAnimInstance* AnimInstance{GetMesh()->GetAnimInstance()};
+	if (EmoteMontage && AnimInstance) AnimInstance->Montage_Stop(EmoteBlendSeconds, EmoteMontage);
+	EmoteMontage = nullptr;
+}
+
+bool APlayerCharacter::IsEmoting() const
+{
+	const UAnimInstance* AnimInstance{GetMesh()->GetAnimInstance()};
+	return EmoteMontage && AnimInstance && AnimInstance->Montage_IsPlaying(EmoteMontage);
 }
 
 void APlayerCharacter::StartJump()
@@ -702,6 +786,7 @@ void APlayerCharacter::BeginPickedUp(AMonsterCharacter* Monster)
 
 	CancelAim();
 	if (bCalm) StopCalm();
+	StopEmote();
 	StopCrouchIdle();
 	UnCrouch();
 	bSprintHeld = false;
@@ -734,6 +819,12 @@ void APlayerCharacter::BeginPickedUp(AMonsterCharacter* Monster)
 
 	GetWorldTimerManager().PauseTimer(WorldSwapTimer);
 	SetSoundWorld(true);
+	if (IsValid(PaintEffect))
+	{
+		PaintEffect->SetPulsesBlocked(true);
+		PaintEffect->ResetPaintColor();
+		PaintEffect->Start();
+	}
 
 	OnPickedUp.Broadcast(Monster);
 	OnStruggleStarted.Broadcast(StruggleTimeLimit);
@@ -750,6 +841,11 @@ void APlayerCharacter::EndPickedUp(const bool bEscaped)
 	AMonsterCharacter* Monster{PickedUpBy.Get()};
 	PickedUpBy.Reset();
 
+	if (IsValid(PaintEffect))
+	{
+		PaintEffect->SetPulsesBlocked(false);
+		PaintEffect->ResetPaintColor();
+	}
 	SetSoundWorld(false);
 	GetWorldTimerManager().UnPauseTimer(WorldSwapTimer);
 
@@ -817,6 +913,13 @@ void APlayerCharacter::Struggle()
 		if (!bInterrupted && bPickedUp) PlayPickedUpLoop();
 	});
 	AnimInstance->Montage_SetEndDelegate(EndDelegate, HittingPickedUpAnim);
+}
+
+void APlayerCharacter::ShowMissPaint()
+{
+	if (!IsValid(PaintEffect)) return;
+
+	PaintEffect->FlashFull(MissPaintColor, MissPaintSeconds, MissPaintRiseSeconds);
 }
 
 void APlayerCharacter::FailStruggle()

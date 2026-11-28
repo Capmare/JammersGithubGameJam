@@ -10,7 +10,8 @@
 class AKeySpot;
 class USceneComponent;
 class USphereComponent;
-class UStaticMeshComponent;
+class USkeletalMeshComponent;
+class UAnimationAsset;
 
 /**
  * A key the player can pick up.
@@ -57,11 +58,19 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "CotS", meta = (AllowPrivateAccess = "true"))
 	TObjectPtr<USceneComponent> KeyRoot{};
 
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "CotS|Visual", meta = (AllowPrivateAccess = "true"))
+	TObjectPtr<USkeletalMeshComponent> KeySkeletalMesh{};
+
+	// Loops on KeySkeletalMesh from BeginPlay, for example Anim_KeyWingFlap. Empty uses Anim to Play of the mesh, also in a loop
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "CotS|Visual", meta = (AllowPrivateAccess = "true"))
-	TObjectPtr<UStaticMeshComponent> KeyMesh{};
+	TObjectPtr<UAnimationAsset> IdleAnim{};
+
+	// R_Key has no physics asset, so its bounds ignore the animation and the camera can cull the key
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "CotS|Visual", meta = (AllowPrivateAccess = "true", ClampMin = "1"))
+	float KeyBoundsScale{4.f};
 
 	/** The player interact ray hits this volume. Pawns walk through it. */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "CotS|Interact", meta = (AllowPrivateAccess = "true"))
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "CotS|Interact", meta = (AllowPrivateAccess = "true"))
 	TObjectPtr<USphereComponent> InteractVolume{};
 
 	/**

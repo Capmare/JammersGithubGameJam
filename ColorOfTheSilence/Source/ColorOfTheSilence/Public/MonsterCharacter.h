@@ -92,9 +92,9 @@ protected:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "CotS|Grab", meta = (ClampMin = "0"))
 	float StalkTurnSpeed{180.f};
 
-	// Flat distance, so the height gap of a crouched player does not count
+	// Grab range. Flat distance, so the height gap of a crouched player does not count
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "CotS|Grab", meta = (ClampMin = "0"))
-	float AttackLungeDistance{450.f};
+	float AttackLungeDistance{800.f};
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "CotS|Grab", meta = (ClampMin = "0"))
 	float StalkExitSeconds{0.6f};
