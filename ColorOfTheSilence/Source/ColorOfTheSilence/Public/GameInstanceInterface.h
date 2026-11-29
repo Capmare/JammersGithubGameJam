@@ -23,10 +23,10 @@ class COLOROFTHESILENCE_API IGameInstanceInterface
 	// Add interface functions to this class. This is the class that will be inherited to implement this interface.
 public:
 
-	UFUNCTION()
+	UFUNCTION(BlueprintCallable, BlueprintPure)
 	virtual UDataTable* GetThemeDataTable() = 0;
 	
-	UFUNCTION()
+	UFUNCTION(BlueprintCallable)
 	virtual void RandomizeTheme(int32 Room) = 0;
 	
 };
