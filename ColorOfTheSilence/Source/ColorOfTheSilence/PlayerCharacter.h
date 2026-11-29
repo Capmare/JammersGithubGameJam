@@ -73,7 +73,7 @@ public:
 
 	// Used for tutorial
 	UPROPERTY(BlueprintAssignable, Category = "Events")
-	FOnObjectPickedUp OnObjectPickedUp;
+	FOnObjectPickedUp OnObjectThrown;
 	
 	UFUNCTION(BlueprintCallable, BlueprintPure, Category = "CotS|Grab")
 	bool IsPickedUp() const { return bPickedUp; }
