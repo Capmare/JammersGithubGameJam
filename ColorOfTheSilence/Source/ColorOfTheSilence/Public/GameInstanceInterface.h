@@ -7,7 +7,7 @@
 #include "GameInstanceInterface.generated.h"
 
 // This class does not need to be modified.
-UINTERFACE(MinimalAPI)
+UINTERFACE(MinimalAPI, NotBlueprintable)
 class UGameInstanceInterface : public UInterface
 {
 	GENERATED_BODY()
@@ -26,7 +26,7 @@ public:
 	UFUNCTION()
 	virtual UDataTable* GetThemeDataTable() = 0;
 	
-	UFUNCTION()
+	UFUNCTION(BlueprintCallable)
 	virtual void RandomizeTheme(int32 Room) = 0;
 	
 };
