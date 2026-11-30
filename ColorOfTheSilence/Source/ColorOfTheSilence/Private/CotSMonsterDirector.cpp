@@ -15,6 +15,8 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "MonsterFreezeComponent.h"
 #include "MonsterSpawnPoint.h"
+#include "NavigationSystem.h"
+#include "Components/CapsuleComponent.h"
 #include "SectionVolume.h"
 #include "../PlayerCharacter.h"
 
@@ -97,10 +99,34 @@ void UCotSMonsterDirector::UnregisterSpawnPoint(const AMonsterSpawnPoint* Point)
 
 bool UCotSMonsterDirector::TeleportMonsterToSection(const int32 Section, const bool bFurthestFromPlayer)
 {
-	TArray<const AMonsterSpawnPoint*> Candidates;
+	struct FCandidate
+	{
+		const AMonsterSpawnPoint* Point{};
+		FVector Ground{FVector::ZeroVector};
+	};
+
+	const UNavigationSystemV1* Navigation{FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld())};
+	const bool bHasNavData{Navigation && Navigation->GetDefaultNavDataInstance() != nullptr};
+
+	TArray<FCandidate> Candidates;
 	for (const TWeakObjectPtr<AMonsterSpawnPoint>& WeakPoint : SpawnPoints)
 	{
-		if (const AMonsterSpawnPoint* Point{WeakPoint.Get()}; Point && Point->GetSection() == Section) Candidates.Add(Point);
+		const AMonsterSpawnPoint* Point{WeakPoint.Get()};
+		if (!Point || Point->GetSection() != Section) continue;
+
+		if (!bHasNavData)
+		{
+			Candidates.Add({Point, Point->GetActorLocation()});
+			continue;
+		}
+
+		FNavLocation Projected{};
+		if (Navigation->ProjectPointToNavigation(Point->GetActorLocation(), Projected, SpawnNavProjectExtent))
+		{
+			Candidates.Add({Point, Projected.Location});
+			continue;
+		}
+		UE_LOG(LogCotS, Warning, TEXT("Director: spawn point %s at %s in section %d has no nav mesh near it. The director skips it. Move it onto the floor."), *Point->GetName(), *Point->GetActorLocation().ToCompactString(), Section);
 	}
 	if (Candidates.IsEmpty())
 	{
@@ -109,27 +135,32 @@ bool UCotSMonsterDirector::TeleportMonsterToSection(const int32 Section, const b
 		{
 			if (const AMonsterSpawnPoint* Point{WeakPoint.Get()}) Known += FString::Printf(TEXT(" %s=%d"), *Point->GetName(), Point->GetSection());
 		}
-		UE_LOG(LogCotS, Warning, TEXT("Director: section %d has no monster spawn point. The monster does not teleport. Known points:%s"), Section, *Known);
+		UE_LOG(LogCotS, Warning, TEXT("Director: section %d has no usable monster spawn point. The monster does not teleport. Known points:%s"), Section, *Known);
 		return false;
 	}
 
 	const APawn* PlayerPawn{UGameplayStatics::GetPlayerPawn(this, 0)};
-	auto PickPoint{[&]() -> const AMonsterSpawnPoint*
+	auto PickPoint{[&]() -> const FCandidate&
 	{
 		if (!bFurthestFromPlayer || !PlayerPawn) return Candidates[FMath::RandRange(0, Candidates.Num() - 1)];
 
-		const AMonsterSpawnPoint* Furthest{};
+		const FCandidate* Furthest{&Candidates[0]};
 		double BestDistance{-1.0};
-		for (const AMonsterSpawnPoint* Point : Candidates)
+		for (const FCandidate& Candidate : Candidates)
 		{
-			const double Distance{FVector::DistSquared(Point->GetActorLocation(), PlayerPawn->GetActorLocation())};
+			const double Distance{FVector::DistSquared(Candidate.Ground, PlayerPawn->GetActorLocation())};
 			if (Distance > BestDistance)
 			{
 				BestDistance = Distance;
-				Furthest = Point;
+				Furthest = &Candidate;
 			}
 		}
-		return Furthest;
+		return *Furthest;
+	}};
+	auto StandLocation{[bHasNavData](const FCandidate& Candidate, const ACharacter& Character)
+	{
+		if (!bHasNavData) return Candidate.Ground;
+		return Candidate.Ground + FVector{0.0, 0.0, Character.GetCapsuleComponent()->GetScaledCapsuleHalfHeight()};
 	}};
 
 	if (!Monsters.ContainsByPredicate([](const TWeakObjectPtr<AMonsterCharacter>& Weak) { return Weak.IsValid(); }))
@@ -141,10 +172,11 @@ bool UCotSMonsterDirector::TeleportMonsterToSection(const int32 Section, const b
 			return false;
 		}
 
-		const AMonsterSpawnPoint* Point{PickPoint()};
+		const FCandidate& Chosen{PickPoint()};
 		FActorSpawnParameters Params;
 		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
-		const AMonsterCharacter* Spawned{GetWorld()->SpawnActor<AMonsterCharacter>(Class, Point->GetActorLocation(), Point->GetActorRotation(), Params)};
+		const FVector Location{StandLocation(Chosen, *Class->GetDefaultObject<AMonsterCharacter>())};
+		const AMonsterCharacter* Spawned{GetWorld()->SpawnActor<AMonsterCharacter>(Class, Location, Chosen.Point->GetActorRotation(), Params)};
 		UE_LOG(LogCotS, Log, TEXT("Director: %s a monster in section %d."), Spawned ? TEXT("spawned") : TEXT("failed to spawn"), Section);
 		return Spawned != nullptr;
 	}
@@ -155,8 +187,12 @@ bool UCotSMonsterDirector::TeleportMonsterToSection(const int32 Section, const b
 		AMonsterCharacter* Monster{WeakMonster.Get()};
 		if (!Monster || Monster->ShouldAlwaysSpawn()) continue;
 
-		const AMonsterSpawnPoint* Chosen{PickPoint()};
-		if (!Monster->TeleportTo(Chosen->GetActorLocation(), Chosen->GetActorRotation())) continue;
+		const FCandidate& Chosen{PickPoint()};
+		if (!Monster->TeleportTo(StandLocation(Chosen, *Monster), Chosen.Point->GetActorRotation()))
+		{
+			UE_LOG(LogCotS, Warning, TEXT("Director: the monster cannot teleport to %s. The spot is blocked."), *Chosen.Point->GetName());
+			continue;
+		}
 
 		const bool bWasDormant{Monster->IsDormant()};
 		Monster->SetDormant(false);
