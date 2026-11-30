@@ -23,6 +23,7 @@ public:
 	AKeyPickup* SpawnKey(TSubclassOf<AKeyPickup> FallbackClass = nullptr);
 
 	void ClearSpawnedKey();
+	void ReleaseSpawnedKey();
 
 	UFUNCTION(BlueprintCallable, BlueprintPure, Category = "CotS")
 	AKeyPickup* GetSpawnedKey() const { return SpawnedKey; }

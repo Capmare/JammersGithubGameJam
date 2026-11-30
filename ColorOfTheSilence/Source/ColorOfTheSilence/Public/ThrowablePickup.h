@@ -87,6 +87,9 @@ protected:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "CotS|Physics", meta = (AllowPrivateAccess = "true", ClampMin = "0"))
 	float GroundSnapDistance{2000.f};
 
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "CotS|Physics", meta = (AllowPrivateAccess = "true", ClampMin = "0.05"))
+	float GroundRetrySeconds{0.25f};
+
 	/** Only a pawn the player controls can pick this up. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "CotS", meta = (AllowPrivateAccess = "true"))
 	bool bPlayerOnly{true};
@@ -105,7 +108,7 @@ protected:
 
 private:
 	void FreezePhysics();
-	void SnapToGround();
+	bool FindGround(FVector& OutLocation) const;
 
 	FTimerHandle FreezeTimer{};
 	bool bLaunched{};

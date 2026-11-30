@@ -101,30 +101,48 @@ void AThrowablePickup::Launch(const FVector& Velocity)
 
 void AThrowablePickup::FreezePhysics()
 {
+	if (!bLaunched) return;
+
+	FVector Ground{};
+	if (!FindGround(Ground))
+	{
+		GetWorldTimerManager().SetTimer(FreezeTimer, this, &AThrowablePickup::FreezePhysics, GroundRetrySeconds);
+		return;
+	}
+
 	PhysicsBody->SetSimulatePhysics(false);
 	bLaunched = false;
-	SnapToGround();
+	SetActorLocation(Ground, false, nullptr, ETeleportType::ResetPhysics);
 }
 
-void AThrowablePickup::SnapToGround()
+bool AThrowablePickup::FindGround(FVector& OutLocation) const
 {
-	if (GroundSnapDistance <= 0.f) return;
-
 	const FVector Start{GetActorLocation()};
+	if (GroundSnapDistance <= 0.f)
+	{
+		OutLocation = Start;
+		return true;
+	}
+
 	const FVector End{Start - FVector::UpVector * GroundSnapDistance};
 	FCollisionQueryParams Params{SCENE_QUERY_STAT(ThrowableGroundSnap), false, this};
 	for (TActorIterator<APawn> It{GetWorld()}; It; ++It) Params.AddIgnoredActor(*It);
 
+	FCollisionObjectQueryParams Objects{};
+	Objects.AddObjectTypesToQuery(ECC_WorldStatic);
+	Objects.AddObjectTypesToQuery(ECC_WorldDynamic);
+
 	TArray<FHitResult> Hits{};
-	GetWorld()->LineTraceMultiByChannel(Hits, Start, End, ECC_Visibility, Params);
+	GetWorld()->SweepMultiByObjectType(Hits, Start, End, FQuat::Identity, Objects, FCollisionShape::MakeSphere(PhysicsBody->GetScaledSphereRadius()), Params);
 	for (const FHitResult& Hit : Hits)
 	{
-		if (Cast<APawn>(Hit.GetActor())) continue;
-		if (Hit.ImpactNormal.Z < GroundNormalMinZ) continue;
+		if (Hit.bStartPenetrating || Hit.ImpactNormal.Z < GroundNormalMinZ) continue;
 
-		SetActorLocation(Hit.ImpactPoint + FVector::UpVector * PhysicsBody->GetScaledSphereRadius(), false, nullptr, ETeleportType::ResetPhysics);
-		return;
+		OutLocation = Hit.Location;
+		return true;
 	}
+
+	return false;
 }
 
 void AThrowablePickup::UseMesh(UStaticMesh* NewMesh)

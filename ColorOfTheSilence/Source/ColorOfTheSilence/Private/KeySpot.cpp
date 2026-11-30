@@ -78,6 +78,12 @@ AKeyPickup* AKeySpot::SpawnKey(const TSubclassOf<AKeyPickup> FallbackClass)
 	return SpawnedKey;
 }
 
+void AKeySpot::ReleaseSpawnedKey()
+{
+	if (SpawnedKey && SpawnedKey->GetSourceSpot() == this) SpawnedKey->SetSourceSpot(nullptr);
+	SpawnedKey = nullptr;
+}
+
 void AKeySpot::ClearSpawnedKey()
 {
 	if (!SpawnedKey) return;

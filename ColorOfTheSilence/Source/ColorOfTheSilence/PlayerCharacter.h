@@ -61,6 +61,8 @@ public:
 
 	virtual AActor* GetHeldItem() override { return HeldItem; }
 
+	AActor* TakeHeldItem();
+
 	// Starts the sound world. The world then swaps back and forth at random times
 	void BeginWorldSwapping();
 
@@ -194,6 +196,7 @@ private:
 	void StartAim();
 	
 	void ThrowHeldItem();
+	void ReleaseHeldItem(const FVector& Velocity, bool bThrown);
 	void CancelAim();
 
 	AActor* FindPickupCandidate();
