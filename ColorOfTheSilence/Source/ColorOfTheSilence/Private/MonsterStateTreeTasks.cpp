@@ -35,26 +35,50 @@ EStateTreeRunStatus FCotSPickHidingSpotTask::EnterState(FStateTreeExecutionConte
 	const UCotSObjectiveSubsystem* Objectives{UCotSObjectiveSubsystem::Get(Context.GetOwner())};
 	if (!Pawn || !Objectives) return EStateTreeRunStatus::Failed;
 
-	AHidingSpot* Best{};
-	float BestDistance{TNumericLimits<float>::Max()};
-	for (AHidingSpot* Spot : Objectives->GetHidingSpotsInSection(Data.Section))
+	const FVector PawnLocation{Pawn->GetActorLocation()};
+	const auto PickNearest{[&](const TArray<AHidingSpot*>& Spots, const float RecheckSeconds) -> AHidingSpot*
 	{
-		if (Spot->GetSecondsSinceChecked() < Data.RecheckSeconds) continue;
-
-		const float Distance{static_cast<float>(FVector::Dist(Pawn->GetActorLocation(), Spot->GetInspectLocation()))};
-		if (Distance < BestDistance)
+		AHidingSpot* Nearest{};
+		double NearestDistance{TNumericLimits<double>::Max()};
+		for (AHidingSpot* Spot : Spots)
 		{
-			BestDistance = Distance;
-			Best = Spot;
+			if (!Spot || Spot->GetSecondsSinceChecked() < RecheckSeconds) continue;
+			const double Distance{FVector::Dist(PawnLocation, Spot->GetInspectLocation())};
+			if (Distance < NearestDistance)
+			{
+				NearestDistance = Distance;
+				Nearest = Spot;
+			}
 		}
+		return Nearest;
+	}};
+
+	AHidingSpot* Best{PickNearest(Objectives->GetHidingSpotsInSection(Data.Section), Data.RecheckSeconds)};
+	if (!Best)
+	{
+		const TArray<AHidingSpot*> AllSpots{Objectives->GetAllHidingSpots()};
+		Best = PickNearest(AllSpots, Data.RecheckSeconds);
+		if (!Best)
+		{
+			float OldestCheck{-1.f};
+			for (AHidingSpot* Spot : AllSpots)
+			{
+				if (Spot && Spot->GetSecondsSinceChecked() > OldestCheck)
+				{
+					OldestCheck = Spot->GetSecondsSinceChecked();
+					Best = Spot;
+				}
+			}
+		}
+		if (Best) UE_LOG(LogCotS, Log, TEXT("ST Pick interest point: no free point in section %d. Fallback to %s in section %d"), Data.Section, *Best->GetName(), Best->GetSection());
 	}
 
 	if (!Best)
 	{
-		UE_LOG(LogCotS, Log, TEXT("ST Pick spot: no spot in section %d"), Data.Section);
+		UE_LOG(LogCotS, Log, TEXT("ST Pick interest point: the level has no interest point"));
 		return EStateTreeRunStatus::Failed;
 	}
-	UE_LOG(LogCotS, Log, TEXT("ST Pick spot: %s in section %d"), *Best->GetName(), Data.Section);
+	UE_LOG(LogCotS, Log, TEXT("ST Pick interest point: %s in section %d"), *Best->GetName(), Data.Section);
 
 	Best->MarkChecked();
 	Data.TargetSpot = Best;
@@ -69,7 +93,7 @@ EStateTreeRunStatus FCotSInspectSpotTask::EnterState(FStateTreeExecutionContext&
 
 	Data.bPlayerFound = false;
 	Data.Remaining = Data.Spot->GetInspectSeconds();
-	UE_LOG(LogCotS, Log, TEXT("ST Inspect: %s for %.1f s"), *Data.Spot->GetName(), Data.Remaining);
+	UE_LOG(LogCotS, Log, TEXT("ST Inspect interest point: %s for %.1f s"), *Data.Spot->GetName(), Data.Remaining);
 	return EStateTreeRunStatus::Running;
 }
 
@@ -86,8 +110,8 @@ EStateTreeRunStatus FCotSInspectSpotTask::Tick(FStateTreeExecutionContext& Conte
 	if (Data.Remaining > 0.f) return EStateTreeRunStatus::Running;
 
 	Data.Spot->MarkChecked();
-	Data.bPlayerFound = Data.Spot->IsOccupiedByPlayer();
-	UE_LOG(LogCotS, Log, TEXT("ST Inspect done: player found %d"), Data.bPlayerFound);
+	Data.bPlayerFound = false;
+	UE_LOG(LogCotS, Log, TEXT("ST Inspect interest point done: %s"), *Data.Spot->GetName());
 	return EStateTreeRunStatus::Succeeded;
 }
 
@@ -124,6 +148,11 @@ EStateTreeRunStatus FCotSDropHintTask::EnterState(FStateTreeExecutionContext& Co
 {
 	const FInstanceDataType& Data{Context.GetInstanceData(*this)};
 
+	if (Data.Location.IsNearlyZero())
+	{
+		UE_LOG(LogCotS, Log, TEXT("ST Drop hint skipped. The location is not set"));
+		return EStateTreeRunStatus::Succeeded;
+	}
 	UE_LOG(LogCotS, Log, TEXT("ST Drop hint at %s"), *Data.Location.ToString());
 	if (UCotSMonsterDirector* Director{UCotSMonsterDirector::Get(Context.GetOwner())}) Director->DropHintsNear(Data.Location);
 	return EStateTreeRunStatus::Succeeded;

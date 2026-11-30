@@ -112,6 +112,9 @@ public:
 	TArray<AHidingSpot*> GetHidingSpotsInSection(int32 Section) const;
 
 	UFUNCTION(BlueprintCallable, BlueprintPure, Category = "CotS|Objective")
+	TArray<AHidingSpot*> GetAllHidingSpots() const;
+
+	UFUNCTION(BlueprintCallable, BlueprintPure, Category = "CotS|Objective")
 	bool IsSectionActive(int32 Section) const;
 
 	UFUNCTION(BlueprintCallable, Category = "CotS|Objective")

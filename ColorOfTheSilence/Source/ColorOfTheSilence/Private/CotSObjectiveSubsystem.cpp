@@ -121,6 +121,16 @@ TArray<AHidingSpot*> UCotSObjectiveSubsystem::GetHidingSpotsInSection(const int3
 	return Result;
 }
 
+TArray<AHidingSpot*> UCotSObjectiveSubsystem::GetAllHidingSpots() const
+{
+	TArray<AHidingSpot*> Result;
+	for (const TWeakObjectPtr<AHidingSpot>& WeakSpot : HidingSpots)
+	{
+		if (AHidingSpot* Spot{WeakSpot.Get()}) Result.Add(Spot);
+	}
+	return Result;
+}
+
 bool UCotSObjectiveSubsystem::IsSectionActive(const int32 Section) const
 {
 	return ActiveSpots.ContainsByPredicate([Section](const TWeakObjectPtr<AKeySpot>& WeakSpot)

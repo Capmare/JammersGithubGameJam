@@ -36,6 +36,9 @@ public:
 	void ReleasePlayer();
 
 	UFUNCTION(BlueprintCallable, Category = "CotS|Grab")
+	void PlayCaughtAnim();
+
+	UFUNCTION(BlueprintCallable, Category = "CotS|Grab")
 	bool OrderAttack(APlayerCharacter* Player);
 
 	UFUNCTION(BlueprintCallable, BlueprintPure, Category = "CotS|Grab")
@@ -88,6 +91,24 @@ protected:
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "CotS|Grab")
 	TObjectPtr<UAnimMontage> DropAnim{};
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "CotS|Flee", meta = (ClampMin = "0.1"))
+	float FleeStuckSeconds{1.5f};
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "CotS|Grab")
+	TObjectPtr<UAnimMontage> CaughtPlayerAnim{};
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "CotS|Grab", meta = (ClampMin = "0"))
+	float CaughtCameraDistance{350.f};
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "CotS|Grab")
+	float CaughtCameraHeight{150.f};
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "CotS|Grab")
+	float CaughtCameraLookHeight{100.f};
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "CotS|Grab", meta = (ClampMin = "0"))
+	float CaughtCameraBlendSeconds{0.6f};
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "CotS|Grab", meta = (ClampMin = "0"))
 	float StalkTurnSpeed{180.f};
@@ -169,6 +190,8 @@ private:
 	float FleeTimeLeft{};
 	float SavedWalkSpeed{};
 	FVector FleeLocation{};
+	bool bFleePathActive{};
+	float FleeStuckTime{};
 
 	bool bStalking{};
 	bool bAttacking{};
@@ -181,4 +204,10 @@ private:
 	FTimerHandle GrabTimer{};
 	FTimerHandle StunTimer{};
 	FTimerHandle StalkExitTimer{};
+	FTimerHandle CaughtPoseTimer{};
+	bool bCaughtPose{};
+	void StartCaughtMontage();
+
+	UPROPERTY(Transient)
+	TObjectPtr<class ACameraActor> CaughtCameraActor{};
 };

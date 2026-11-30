@@ -1,5 +1,7 @@
 #include "MonsterFreezeComponent.h"
 #include "MonsterCharacter.h"
+#include "../PaintEffectComponent.h"
+#include "../PlayerCharacter.h"
 
 #include "CotSMonsterDirector.h"
 #include "CotSObjectiveSubsystem.h"
@@ -82,6 +84,11 @@ bool UMonsterFreezeComponent::ComputeSeen() const
 		Origin,
 		Origin - FVector(0.f, 0.f, Extent.Z * 0.9f)};
 
+	const APlayerCharacter* Player{Cast<APlayerCharacter>(UGameplayStatics::GetPlayerPawn(this, 0))};
+	const UPaintEffectComponent* Paint{Player && Player->IsInSoundWorld() ? Player->GetPaintEffect() : nullptr};
+	const float PaintRadius{Paint ? Paint->GetCurrentRadius() : 0.f};
+	const FVector PaintCenter{Paint ? Paint->GetEffectCenter() : FVector::ZeroVector};
+
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(MonsterSight), false);
 	Params.AddIgnoredActor(Owner);
 	Params.AddIgnoredActor(UGameplayStatics::GetPlayerPawn(this, 0));
@@ -92,6 +99,7 @@ bool UMonsterFreezeComponent::ComputeSeen() const
 		const float Distance{static_cast<float>(ToPoint.Size())};
 		if (Distance < KINDA_SMALL_NUMBER) return true;
 		if (MaxSeenDistance > 0.f && Distance > MaxSeenDistance) continue;
+		if (Paint && FVector::Dist(Point, PaintCenter) > PaintRadius) continue;
 		if (FVector::DotProduct(ToPoint / Distance, Forward) < HalfAngleCos) continue;
 
 		if (!GetWorld()->LineTraceTestByChannel(EyePoint, Point, SightChannel, Params)) return true;

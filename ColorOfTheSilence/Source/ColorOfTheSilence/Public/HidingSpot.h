@@ -6,7 +6,7 @@
 
 class USceneComponent;
 
-UCLASS(Blueprintable, BlueprintType)
+UCLASS(Blueprintable, BlueprintType, meta = (DisplayName = "Interest Point"))
 class COLOROFTHESILENCE_API AHidingSpot : public AActor
 {
 	GENERATED_BODY()

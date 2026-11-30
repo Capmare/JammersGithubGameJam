@@ -67,7 +67,7 @@ struct FCotSPickHidingSpotTaskInstanceData
 	bool bKeepRunning{};
 };
 
-USTRUCT(meta = (DisplayName = "CotS Pick Hiding Spot", Category = "CotS|Monster"))
+USTRUCT(meta = (DisplayName = "CotS Pick Interest Point", Category = "CotS|Monster"))
 struct COLOROFTHESILENCE_API FCotSPickHidingSpotTask : public FStateTreeAIActionTaskBase
 {
 	GENERATED_BODY()
@@ -98,7 +98,7 @@ struct FCotSInspectSpotTaskInstanceData
 	float Remaining{};
 };
 
-USTRUCT(meta = (DisplayName = "CotS Inspect Hiding Spot", Category = "CotS|Monster"))
+USTRUCT(meta = (DisplayName = "CotS Inspect Interest Point", Category = "CotS|Monster"))
 struct COLOROFTHESILENCE_API FCotSInspectSpotTask : public FStateTreeAIActionTaskBase
 {
 	GENERATED_BODY()

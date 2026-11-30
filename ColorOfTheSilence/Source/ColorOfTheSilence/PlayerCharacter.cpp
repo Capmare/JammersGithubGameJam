@@ -74,6 +74,7 @@ void APlayerCharacter::BeginPlay()
 	QTEPrompts->OnPromptMissed.AddWeakLambda(this, [this](const int32 Fails, const int32 FailLimit, const bool bWrongKey)
 	{
 		if (bWrongKey) ShowMissPaint();
+		PlayMissPunch();
 		OnQTEMissed.Broadcast(Fails, FailLimit);
 	});
 	GetCharacterMovement()->MaxWalkSpeedCrouched = CrouchingSpeed;
@@ -897,6 +898,7 @@ void APlayerCharacter::EndPickedUp(const bool bEscaped)
 	{
 		if (PickedUpAnim) AnimInstance->Montage_Stop(0.2f, PickedUpAnim);
 		if (HittingPickedUpAnim) AnimInstance->Montage_Stop(0.2f, HittingPickedUpAnim);
+		if (MissPickedUpAnim) AnimInstance->Montage_Stop(0.2f, MissPickedUpAnim);
 	}
 
 	if (!bEscaped) return;
@@ -953,6 +955,20 @@ void APlayerCharacter::Struggle()
 	AnimInstance->Montage_SetEndDelegate(EndDelegate, HittingPickedUpAnim);
 }
 
+void APlayerCharacter::PlayMissPunch()
+{
+	UAnimInstance* AnimInstance{GetMesh()->GetAnimInstance()};
+	if (!bPickedUp || !AnimInstance || !MissPickedUpAnim) return;
+
+	AnimInstance->Montage_Play(MissPickedUpAnim);
+	FOnMontageEnded EndDelegate{};
+	EndDelegate.BindWeakLambda(this, [this](UAnimMontage*, const bool bInterrupted)
+	{
+		if (!bInterrupted && bPickedUp) PlayPickedUpLoop();
+	});
+	AnimInstance->Montage_SetEndDelegate(EndDelegate, MissPickedUpAnim);
+}
+
 void APlayerCharacter::ShowMissPaint()
 {
 	if (!IsValid(PaintEffect)) return;
@@ -964,6 +980,7 @@ void APlayerCharacter::FailStruggle()
 {
 	StruggleTimeRemaining = 0.f;
 	QTEPrompts->StopPrompts();
+	if (AMonsterCharacter* Monster{PickedUpBy.Get()}) Monster->PlayCaughtAnim();
 	OnCaptureFailed.Broadcast();
 	if (UCotSObjectiveSubsystem* Objectives{UCotSObjectiveSubsystem::Get(this)}) Objectives->ReportPlayerCaught();
 }

@@ -67,6 +67,8 @@ public:
 	UFUNCTION(BlueprintCallable, BlueprintPure, Category = "CotS|World")
 	bool IsInSoundWorld() const { return bPaintActive; }
 
+	UPaintEffectComponent* GetPaintEffect() const { return PaintEffect; }
+
 	void BeginPickedUp(AMonsterCharacter* Monster);
 	void EndPickedUp(bool bEscaped);
 
@@ -160,6 +162,7 @@ private:
 	void UpdateStruggle(float DeltaTime);
 	void FailStruggle();
 	void ShowMissPaint();
+	void PlayMissPunch();
 	void DrainStruggle(float DeltaTime);
 	void PlayPickedUpLoop();
 	bool IsJumping() const;
@@ -256,6 +259,9 @@ private:
 
 	UPROPERTY(BlueprintReadWrite, EditAnywhere, meta=(AllowPrivateAccess="true"), Category = "CotS|Grab")
 	TObjectPtr<UAnimMontage> HittingPickedUpAnim{};
+
+	UPROPERTY(BlueprintReadWrite, EditAnywhere, meta=(AllowPrivateAccess="true"), Category = "CotS|Grab")
+	TObjectPtr<UAnimMontage> MissPickedUpAnim{};
 
 	// 0 turns the time limit off, so only the QTE misses can end the game
 	UPROPERTY(BlueprintReadWrite, EditAnywhere, meta=(AllowPrivateAccess="true", ClampMin="0"), Category = "CotS|Grab")

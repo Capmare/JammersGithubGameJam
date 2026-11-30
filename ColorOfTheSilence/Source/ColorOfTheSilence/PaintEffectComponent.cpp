@@ -239,6 +239,12 @@ void UPaintEffectComponent::SetScalar(FName name, float value)
     UKismetMaterialLibrary::SetScalarParameterValue(this, PaintCollection, name, value);
 }
 
+FVector UPaintEffectComponent::GetEffectCenter() const
+{
+    const AActor* centerActor = bCenterOnPlayer ? UGameplayStatics::GetPlayerPawn(this, 0) : GetOwner();
+    return centerActor ? centerActor->GetActorLocation() : FVector::ZeroVector;
+}
+
 void UPaintEffectComponent::UpdateCenter()
 {
     if (!PaintCollection) return;

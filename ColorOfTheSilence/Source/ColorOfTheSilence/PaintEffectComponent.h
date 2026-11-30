@@ -44,6 +44,9 @@ public:
     // Highest radius that the paint can reach.
     UFUNCTION(BlueprintPure, Category = "Paint")
     float GetMaxRadius() const { return MaxRadius; }
+
+    UFUNCTION(BlueprintPure, Category = "Paint")
+    FVector GetEffectCenter() const;
     
     UFUNCTION(BlueprintCallable, Category = "Paint")
     EPaintEffect GetPaintEffect() const { return PaintEffect; }

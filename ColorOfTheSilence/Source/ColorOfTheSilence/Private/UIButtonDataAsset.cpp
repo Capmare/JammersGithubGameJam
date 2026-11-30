@@ -12,10 +12,10 @@ UUIButtonDataAsset::UUIButtonDataAsset()
 	X.Key = EKeys::Gamepad_FaceButton_Left;
 	Y.Key = EKeys::Gamepad_FaceButton_Top;
 
-	ArrowUp.Key = EKeys::Up;
-	ArrowDown.Key = EKeys::Down;
-	ArrowLeft.Key = EKeys::Left;
-	ArrowRight.Key = EKeys::Right;
+	ArrowUp.Key = EKeys::W;
+	ArrowDown.Key = EKeys::S;
+	ArrowLeft.Key = EKeys::A;
+	ArrowRight.Key = EKeys::D;
 }
 
 TArray<FCotSUIButton> UUIButtonDataAsset::GetButtons(const ECotSUIButtonPlatform Platform) const

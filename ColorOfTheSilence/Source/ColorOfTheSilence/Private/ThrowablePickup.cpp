@@ -8,6 +8,7 @@
 #include "TimerManager.h"
 #include "PhysicalMaterials/PhysicalMaterial.h"
 #include "GameFramework/Pawn.h"
+#include "EngineUtils.h"
 
 AThrowablePickup::AThrowablePickup()
 {
@@ -102,6 +103,28 @@ void AThrowablePickup::FreezePhysics()
 {
 	PhysicsBody->SetSimulatePhysics(false);
 	bLaunched = false;
+	SnapToGround();
+}
+
+void AThrowablePickup::SnapToGround()
+{
+	if (GroundSnapDistance <= 0.f) return;
+
+	const FVector Start{GetActorLocation()};
+	const FVector End{Start - FVector::UpVector * GroundSnapDistance};
+	FCollisionQueryParams Params{SCENE_QUERY_STAT(ThrowableGroundSnap), false, this};
+	for (TActorIterator<APawn> It{GetWorld()}; It; ++It) Params.AddIgnoredActor(*It);
+
+	TArray<FHitResult> Hits{};
+	GetWorld()->LineTraceMultiByChannel(Hits, Start, End, ECC_Visibility, Params);
+	for (const FHitResult& Hit : Hits)
+	{
+		if (Cast<APawn>(Hit.GetActor())) continue;
+		if (Hit.ImpactNormal.Z < GroundNormalMinZ) continue;
+
+		SetActorLocation(Hit.ImpactPoint + FVector::UpVector * PhysicsBody->GetScaledSphereRadius(), false, nullptr, ETeleportType::ResetPhysics);
+		return;
+	}
 }
 
 void AThrowablePickup::UseMesh(UStaticMesh* NewMesh)

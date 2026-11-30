@@ -2,6 +2,7 @@
 
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimMontage.h"
+#include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "CotSMonsterDirector.h"
@@ -10,6 +11,7 @@
 #include "AIController.h"
 #include "Kismet/GameplayStatics.h"
 #include "NavigationSystem.h"
+#include "Navigation/PathFollowingComponent.h"
 #include "MonsterController.h"
 #include "MonsterFreezeComponent.h"
 #include "../PlayerCharacter.h"
@@ -61,6 +63,8 @@ void AMonsterCharacter::EndPlay(const EEndPlayReason::Type Reason)
 	GetWorldTimerManager().ClearTimer(GrabTimer);
 	GetWorldTimerManager().ClearTimer(StunTimer);
 	GetWorldTimerManager().ClearTimer(StalkExitTimer);
+	GetWorldTimerManager().ClearTimer(CaughtPoseTimer);
+	if (CaughtCameraActor) CaughtCameraActor->Destroy();
 	if (bFleeing) GetCharacterMovement()->MaxWalkSpeed = SavedWalkSpeed;
 	if (APlayerCharacter* Player{GrabbedPlayer.Get()}) Player->EndPickedUp(true);
 	if (UCotSMonsterDirector* Director{UCotSMonsterDirector::Get(this)}) Director->UnregisterMonster(this);
@@ -167,8 +171,71 @@ void AMonsterCharacter::CompleteGrab()
 	PlayHoldLoop();
 }
 
+void AMonsterCharacter::PlayCaughtAnim()
+{
+	UAnimInstance* AnimInstance{GetMesh()->GetAnimInstance()};
+	if (!CaughtPlayerAnim || !AnimInstance)
+	{
+		UE_LOG(LogCotS, Warning, TEXT("Monster %s: no caught montage plays. CaughtPlayerAnim %s, anim instance %s"), *GetName(), *GetNameSafe(CaughtPlayerAnim), *GetNameSafe(AnimInstance));
+		return;
+	}
+
+	bCaughtPose = true;
+	if (AMonsterController* MonsterController{Cast<AMonsterController>(GetController())}) MonsterController->StopBehavior();
+	GetCharacterMovement()->StopMovementImmediately();
+
+	APlayerController* PlayerController{UGameplayStatics::GetPlayerController(this, 0)};
+	const FVector Forward{GetActorForwardVector().GetSafeNormal2D()};
+	const FVector CameraLocation{GetActorLocation() + Forward * CaughtCameraDistance + FVector::UpVector * CaughtCameraHeight};
+	const FVector LookTarget{GetActorLocation() + FVector::UpVector * CaughtCameraLookHeight};
+	const FRotator CameraRotation{(LookTarget - CameraLocation).Rotation()};
+
+	FActorSpawnParameters SpawnParams{};
+	SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	if (CaughtCameraActor) CaughtCameraActor->Destroy();
+	CaughtCameraActor = GetWorld()->SpawnActor<ACameraActor>(CameraLocation, CameraRotation, SpawnParams);
+	if (CaughtCameraActor) CaughtCameraActor->GetCameraComponent()->SetConstraintAspectRatio(false);
+
+	if (!PlayerController || !CaughtCameraActor || CaughtCameraBlendSeconds <= 0.f)
+	{
+		if (PlayerController && CaughtCameraActor) PlayerController->SetViewTarget(CaughtCameraActor);
+		StartCaughtMontage();
+		return;
+	}
+
+	PlayerController->SetViewTargetWithBlend(CaughtCameraActor, CaughtCameraBlendSeconds, VTBlend_EaseInOut, 2.f);
+	GetWorldTimerManager().SetTimer(CaughtPoseTimer, this, &AMonsterCharacter::StartCaughtMontage, CaughtCameraBlendSeconds, false);
+}
+
+void AMonsterCharacter::StartCaughtMontage()
+{
+	UAnimInstance* AnimInstance{GetMesh()->GetAnimInstance()};
+	if (!CaughtPlayerAnim || !AnimInstance) return;
+
+	if (HoldingPlayerAnim) AnimInstance->Montage_Stop(0.2f, HoldingPlayerAnim);
+	if (AttackAnim) AnimInstance->Montage_Stop(0.2f, AttackAnim);
+	if (AnimInstance->Montage_Play(CaughtPlayerAnim) <= 0.f)
+	{
+		UE_LOG(LogCotS, Warning, TEXT("Monster %s: caught montage %s failed to play"), *GetName(), *CaughtPlayerAnim->GetName());
+		return;
+	}
+
+	const float Rate{FMath::Max(CaughtPlayerAnim->RateScale, UE_KINDA_SMALL_NUMBER)};
+	const float PauseDelay{FMath::Max((CaughtPlayerAnim->GetPlayLength() - CaughtPlayerAnim->BlendOut.GetBlendTime()) / Rate - 0.02f, 0.01f)};
+	UE_LOG(LogCotS, Log, TEXT("Monster %s: caught montage %s plays and holds its last frame after %.2f s"), *GetName(), *CaughtPlayerAnim->GetName(), PauseDelay);
+
+	GetWorldTimerManager().SetTimer(CaughtPoseTimer, FTimerDelegate::CreateWeakLambda(this, [this]()
+	{
+		UAnimInstance* Instance{GetMesh()->GetAnimInstance()};
+		if (!Instance || !CaughtPlayerAnim || !Instance->Montage_IsPlaying(CaughtPlayerAnim)) return;
+		Instance->Montage_Pause(CaughtPlayerAnim);
+		Instance->Montage_SetPosition(CaughtPlayerAnim, CaughtPlayerAnim->GetPlayLength() - 0.001f);
+	}), PauseDelay, false);
+}
+
 void AMonsterCharacter::PlayHoldLoop()
 {
+	if (bCaughtPose) return;
 	UAnimInstance* AnimInstance{GetMesh()->GetAnimInstance()};
 	if (!bGrabbing || !HoldingPlayerAnim || !AnimInstance)
 	{
@@ -225,20 +292,29 @@ void AMonsterCharacter::EndStun()
 void AMonsterCharacter::StartFlee()
 {
 	AMonsterController* MonsterController{Cast<AMonsterController>(GetController())};
-	if (!MonsterController || !FindFleeLocation(FleeLocation))
+	if (!MonsterController)
 	{
-		UE_LOG(LogCotS, Warning, TEXT("Monster %s: found no place to flee to"), *GetName());
-		if (MonsterController) MonsterController->ResetBehavior();
+		UE_LOG(LogCotS, Warning, TEXT("Monster %s: has no controller and cannot flee"), *GetName());
 		return;
 	}
 
-	UE_LOG(LogCotS, Log, TEXT("Monster %s: flees to %s"), *GetName(), *FleeLocation.ToString());
+	const bool bHasLocation{FindFleeLocation(FleeLocation)};
+	if (!bHasLocation)
+	{
+		const APawn* Player{UGameplayStatics::GetPlayerPawn(this, 0)};
+		FVector Away{Player ? (GetActorLocation() - Player->GetActorLocation()).GetSafeNormal2D() : FVector::ZeroVector};
+		if (Away.IsNearlyZero()) Away = -GetActorForwardVector();
+		FleeLocation = GetActorLocation() + Away * FleeDistance;
+	}
+
 	bFleeing = true;
 	FleeTimeLeft = FleeTimeoutSeconds;
+	FleeStuckTime = 0.f;
 	UCharacterMovementComponent* Movement{GetCharacterMovement()};
 	SavedWalkSpeed = Movement->MaxWalkSpeed;
 	if (FleeSpeed > 0.f) Movement->MaxWalkSpeed = FleeSpeed;
-	MonsterController->MoveToLocation(FleeLocation, 100.f, true, true, true);
+	bFleePathActive = bHasLocation && MonsterController->MoveToLocation(FleeLocation, 100.f, true, true, true) != EPathFollowingRequestResult::Failed;
+	UE_LOG(LogCotS, Log, TEXT("Monster %s: flees to %s (nav location %d, path %d). It cannot be frozen until the flee ends."), *GetName(), *FleeLocation.ToString(), bHasLocation, bFleePathActive);
 	SetActorTickEnabled(true);
 }
 
@@ -246,7 +322,8 @@ void AMonsterCharacter::EndFlee()
 {
 	if (!bFleeing) return;
 
-	UE_LOG(LogCotS, Log, TEXT("Monster %s: flee ends"), *GetName());
+	UE_LOG(LogCotS, Log, TEXT("Monster %s: flee ends. It can be frozen again."), *GetName());
+	bFleePathActive = false;
 	bFleeing = false;
 	SetActorTickEnabled(bAttacking || bStalking);
 	GetCharacterMovement()->MaxWalkSpeed = SavedWalkSpeed;
@@ -305,7 +382,17 @@ void AMonsterCharacter::Tick(const float DeltaTime)
 	{
 		FleeTimeLeft -= DeltaTime;
 		const bool bArrived{FVector::Dist2D(GetActorLocation(), FleeLocation) <= 200.f};
-		if (bArrived || FleeTimeLeft <= 0.f || bDormant) EndFlee();
+		FleeStuckTime = GetVelocity().Size2D() < 20.f ? FleeStuckTime + DeltaTime : 0.f;
+		if (FleeStuckTime >= FleeStuckSeconds) UE_LOG(LogCotS, Log, TEXT("Monster %s: flee is stuck for %.1f s and ends"), *GetName(), FleeStuckTime);
+		if (bArrived || FleeTimeLeft <= 0.f || bDormant || FleeStuckTime >= FleeStuckSeconds)
+		{
+			EndFlee();
+			return;
+		}
+
+		const AAIController* FleeController{Cast<AAIController>(GetController())};
+		if (bFleePathActive && FleeController && FleeController->GetMoveStatus() == EPathFollowingStatus::Idle) bFleePathActive = false;
+		if (!bFleePathActive) AddMovementInput((FleeLocation - GetActorLocation()).GetSafeNormal2D());
 		return;
 	}
 
