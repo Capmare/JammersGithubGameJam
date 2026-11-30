@@ -78,7 +78,11 @@ void APlayerCharacter::BeginPlay()
 	});
 	GetCharacterMovement()->MaxWalkSpeedCrouched = CrouchingSpeed;
 	DefaultFieldOfView = PlayerCamera->FieldOfView;
-	DefaultArmLength = CameraBoom->TargetArmLength;
+	DefaultArmLength = IntroEndArmLength;
+	CameraBoom->TargetArmLength = IntroStartArmLength;
+	bIntroZoom = true;
+	IntroLookAlpha = 1.f;
+	DefaultCameraRelativeRotation = PlayerCamera->GetRelativeRotation().Quaternion();
 	ApplySpeed(WalkingSpeed);
 	Stamina = MaxStamina;
 
@@ -140,6 +144,7 @@ void APlayerCharacter::Tick(float DeltaTime)
 	UpdateCrouchOrbit(DeltaTime);
 	UpdateCrouchIdle();
 	UpdateAimZoom(DeltaTime);
+	UpdateIntroLook(DeltaTime);
 }
 
 void APlayerCharacter::OnStartCrouch(const float HalfHeightAdjust, const float ScaledHalfHeightAdjust)
@@ -191,13 +196,40 @@ void APlayerCharacter::UpdateCrouchOrbit(const float DeltaTime)
 	bUseControllerRotationYaw = !bPickedUp && (bAiming || !bCameraReturning);
 }
 
+void APlayerCharacter::UpdateIntroLook(const float DeltaTime)
+{
+	if (IntroLookAlpha <= 0.f) return;
+
+	if (!bIntroZoom) IntroLookAlpha = FMath::FInterpTo(IntroLookAlpha, 0.f, DeltaTime, IntroLookReturnSpeed);
+	if (IntroLookAlpha <= 0.01f)
+	{
+		IntroLookAlpha = 0.f;
+		PlayerCamera->SetRelativeRotation(DefaultCameraRelativeRotation);
+		return;
+	}
+
+	const USkeletalMeshComponent* MeshComponent{GetMesh()};
+	const bool bHasBone{MeshComponent && !IntroLookBone.IsNone() && MeshComponent->GetBoneIndex(IntroLookBone) != INDEX_NONE};
+	const FVector Target{bHasBone ? MeshComponent->GetBoneLocation(IntroLookBone) : GetActorLocation()};
+
+	const USceneComponent* Parent{PlayerCamera->GetAttachParent()};
+	const FQuat ParentRotation{Parent ? Parent->GetSocketQuaternion(PlayerCamera->GetAttachSocketName()) : FQuat::Identity};
+	const FVector ToTarget{Target - PlayerCamera->GetComponentLocation()};
+	if (ToTarget.IsNearlyZero()) return;
+
+	const FQuat LookRelative{ParentRotation.Inverse() * ToTarget.ToOrientationQuat()};
+	PlayerCamera->SetRelativeRotation(FQuat::Slerp(DefaultCameraRelativeRotation, LookRelative, IntroLookAlpha));
+}
+
 void APlayerCharacter::UpdateAimZoom(const float DeltaTime)
 {
 	const float TargetFieldOfView{bAiming ? AimFieldOfView : DefaultFieldOfView};
 	const float TargetArmLength{bAiming ? AimArmLength : DefaultArmLength};
 
 	PlayerCamera->SetFieldOfView(FMath::FInterpTo(PlayerCamera->FieldOfView, TargetFieldOfView, DeltaTime, AimZoomSpeed));
-	CameraBoom->TargetArmLength = FMath::FInterpTo(CameraBoom->TargetArmLength, TargetArmLength, DeltaTime, AimZoomSpeed);
+	if (bAiming) bIntroZoom = false;
+	CameraBoom->TargetArmLength = FMath::FInterpTo(CameraBoom->TargetArmLength, TargetArmLength, DeltaTime, bIntroZoom ? IntroZoomSpeed : AimZoomSpeed);
+	if (bIntroZoom && FMath::IsNearlyEqual(CameraBoom->TargetArmLength, TargetArmLength, 0.5f)) bIntroZoom = false;
 }
 
 void APlayerCharacter::PlayCrouchAnim(const float Rate)

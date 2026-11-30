@@ -146,6 +146,7 @@ private:
 	void UpdateCrouchCamera(float DeltaTime);
 	void UpdateCrouchOrbit(float DeltaTime);
 	void UpdateAimZoom(float DeltaTime);
+	void UpdateIntroLook(float DeltaTime);
 	void PlayCrouchAnim(float Rate);
 	void StartCrouchIdle();
 	bool IsStandingUp() const;
@@ -381,6 +382,25 @@ private:
 	// How fast the zoom moves. Lower is slower
 	UPROPERTY(BlueprintReadWrite, EditAnywhere, meta=(AllowPrivateAccess="true", ClampMin="0.1"), Category = "CotS|Throw")
 	float AimZoomSpeed{8.f};
+
+	UPROPERTY(BlueprintReadWrite, EditAnywhere, meta=(AllowPrivateAccess="true", ClampMin="0"), Category = "CotS|Camera")
+	float IntroStartArmLength{300.f};
+
+	UPROPERTY(BlueprintReadWrite, EditAnywhere, meta=(AllowPrivateAccess="true", ClampMin="0"), Category = "CotS|Camera")
+	float IntroEndArmLength{156.386551f};
+
+	UPROPERTY(BlueprintReadWrite, EditAnywhere, meta=(AllowPrivateAccess="true", ClampMin="0.1"), Category = "CotS|Camera")
+	float IntroZoomSpeed{1.5f};
+
+	UPROPERTY(BlueprintReadWrite, EditAnywhere, meta=(AllowPrivateAccess="true"), Category = "CotS|Camera")
+	FName IntroLookBone{TEXT("Head")};
+
+	UPROPERTY(BlueprintReadWrite, EditAnywhere, meta=(AllowPrivateAccess="true", ClampMin="0.1"), Category = "CotS|Camera")
+	float IntroLookReturnSpeed{3.f};
+
+	bool bIntroZoom{};
+	float IntroLookAlpha{};
+	FQuat DefaultCameraRelativeRotation{FQuat::Identity};
 
 	float DefaultFieldOfView{90.f};
 	float DefaultArmLength{250.f};
