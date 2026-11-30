@@ -23,10 +23,10 @@ AKeyPickup::AKeyPickup()
 	KeySkeletalMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	KeySkeletalMesh->SetGenerateOverlapEvents(false);
 
-	static ConstructorHelpers::FObjectFinder<USkeletalMesh> KeyMeshFinder(TEXT("/Game/Characters/AdditionalAnim/R_Key.R_Key"));
-	static ConstructorHelpers::FObjectFinder<UAnimationAsset> WingFlapFinder(TEXT("/Game/Characters/AdditionalAnim/Anim_KeyWingFlap.Anim_KeyWingFlap"));
-	if (KeyMeshFinder.Succeeded()) KeySkeletalMesh->SetSkeletalMeshAsset(KeyMeshFinder.Object);
-	if (WingFlapFinder.Succeeded()) IdleAnim = WingFlapFinder.Object;
+	// static ConstructorHelpers::FObjectFinder<USkeletalMesh> KeyMeshFinder(TEXT("/Game/Characters/AdditionalAnim/R_Key.R_Key"));
+	// static ConstructorHelpers::FObjectFinder<UAnimationAsset> WingFlapFinder(TEXT("/Game/Characters/AdditionalAnim/Anim_KeyWingFlap.Anim_KeyWingFlap"));
+	// if (KeyMeshFinder.Succeeded()) KeySkeletalMesh->SetSkeletalMeshAsset(KeyMeshFinder.Object);
+	// if (WingFlapFinder.Succeeded()) IdleAnim = WingFlapFinder.Object;
 
 	InteractVolume = CreateDefaultSubobject<USphereComponent>(TEXT("InteractVolume"));
 	InteractVolume->SetupAttachment(KeyRoot);
