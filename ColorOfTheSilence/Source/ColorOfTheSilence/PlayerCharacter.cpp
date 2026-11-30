@@ -769,7 +769,8 @@ void APlayerCharacter::TryPickUp()
 // Currently unused, actions can be done here on the player itself
 void APlayerCharacter::PickUp(AActor* TargetActor)
 {
-	if (!IsValid(TargetActor))
+	const AThrowablePickup* Throwable{Cast<AThrowablePickup>(TargetActor)};
+	if (!IsValid(Throwable) || !Throwable->IsHeld())
 	{
 		return;
 	}
