@@ -9,6 +9,20 @@
 #include "GameFramework/SaveGame.h"
 #include "MainGameInstance.generated.h"
 
+
+USTRUCT(Blueprintable)
+struct FGameSettings
+{
+	GENERATED_BODY()
+	
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	TEnumAsByte<EWindowMode::Type> WindowMode{};
+	
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	FIntPoint Resolution{};	
+	
+};
+
 /**
  * 
  */
@@ -39,6 +53,11 @@ public:
 	UFUNCTION(BlueprintCallable, BlueprintPure, Category = "CotS|Difficulty")
 	bool IsDifficultySet() const { return bDifficultySet; }
 
+	UFUNCTION(BlueprintCallable, Category = "CotS|Difficulty")
+	TArray<FIntPoint> GetResolutionList();
+	
+	UFUNCTION(BlueprintCallable, Category = "CotS|Difficulty")
+	void ApplyResolution(const FGameSettings& GameSettinParams);	
 protected:
 
 	UPROPERTY(EditDefaultsOnly)

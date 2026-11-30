@@ -11,8 +11,7 @@
 #include "GameFramework/Character.h"
 #include "MonsterCharacter.h"
 #include "CotSObjectiveSubsystem.h"
-#include "SectionVolume.h"
-
+#include "GameFramework/GameUserSettings.h"
 
 UMainGameInstance::UMainGameInstance()
 {
@@ -83,6 +82,41 @@ void UMainGameInstance::LoadGame(FString SaveSlotName)
 	FAsyncLoadGameFromSlotDelegate LoadedDelegate;
 	LoadedDelegate.BindUObject(this, &UMainGameInstance::OnGameLoaded);
 	UGameplayStatics::AsyncLoadGameFromSlot(SaveSlotName, 0, LoadedDelegate);
+}
+
+TArray<FIntPoint> UMainGameInstance::GetResolutionList()
+{
+	TArray<FIntPoint> Resolutions{};
+	UKismetSystemLibrary::GetSupportedFullscreenResolutions(Resolutions);
+	
+	if (!Resolutions.IsEmpty()) 
+		return Resolutions;
+
+	static const TArray<FIntPoint> Common
+	{
+		{1280, 720}, {1366, 768}, {1600, 900}, {1920, 1080},
+		{2560, 1080}, {2560, 1440}, {3440, 1440}, {3840, 2160}
+	};
+	
+	
+	const FIntPoint DesktopSize{UGameUserSettings::GetGameUserSettings()->GetScreenResolution()};
+	
+	for (const FIntPoint& Resolution : Common)
+	{
+		if (Resolution.X <= DesktopSize.X && Resolution.Y <= DesktopSize.Y)
+			Resolutions.Add( Resolution);
+	}
+	
+	return Resolutions;
+	
+}
+
+void UMainGameInstance::ApplyResolution(const FGameSettings& GameSettinParams)
+{
+	UGameUserSettings* Settings{ UGameUserSettings::GetGameUserSettings() };
+	Settings->SetScreenResolution(GameSettinParams.Resolution);
+	Settings->SetFullscreenMode(GameSettinParams.WindowMode);
+	Settings->ApplySettings(true);
 }
 
 void UMainGameInstance::OnGameLoaded(const FString& SlotName, const int32 UserIndex, USaveGame* LoadedGameData)
