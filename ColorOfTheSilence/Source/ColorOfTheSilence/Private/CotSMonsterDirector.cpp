@@ -60,6 +60,15 @@ void UCotSMonsterDirector::SetPlayerSection(const int32 Section)
 	bEntryPending = true;
 }
 
+void UCotSMonsterDirector::NotifyKeyCollectedAt(const FVector Location)
+{
+	const int32 Section{GetSectionAtLocation(Location)};
+	if (Section == INDEX_NONE) return;
+
+	KeyCollectedSections.Add(Section);
+	UE_LOG(LogCotS, Log, TEXT("Director: the key of section %d is collected. The monster is %.2fx faster while the player is in this section."), Section, KeyCollectedSpeedMultiplier);
+}
+
 void UCotSMonsterDirector::ActivateMonsters()
 {
 	if (bMonstersActive) return;
@@ -278,6 +287,12 @@ void UCotSMonsterDirector::Tick(const float DeltaTime)
 		{
 			if (AMonsterCharacter* Monster{WeakMonster.Get()}) Monster->SetDormant(true);
 		}
+	}
+
+	const float SpeedMultiplier{KeyCollectedSections.Contains(PlayerSection) ? KeyCollectedSpeedMultiplier : 1.f};
+	for (const TWeakObjectPtr<AMonsterCharacter>& WeakMonster : Monsters)
+	{
+		if (AMonsterCharacter* Monster{WeakMonster.Get()}) Monster->SetSpeedMultiplier(SpeedMultiplier);
 	}
 
 	bool bClose{};

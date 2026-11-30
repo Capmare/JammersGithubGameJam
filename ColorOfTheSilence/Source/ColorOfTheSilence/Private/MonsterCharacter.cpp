@@ -14,9 +14,11 @@
 #include "Navigation/PathFollowingComponent.h"
 #include "MonsterController.h"
 #include "MonsterFreezeComponent.h"
+#include "MonsterMovementComponent.h"
 #include "../PlayerCharacter.h"
 
-AMonsterCharacter::AMonsterCharacter()
+AMonsterCharacter::AMonsterCharacter(const FObjectInitializer& ObjectInitializer)
+	: Super(ObjectInitializer.SetDefaultSubobjectClass<UMonsterMovementComponent>(ACharacter::CharacterMovementComponentName))
 {
 	PrimaryActorTick.bCanEverTick = true;
 	PrimaryActorTick.bStartWithTickEnabled = false;
@@ -70,6 +72,15 @@ void AMonsterCharacter::EndPlay(const EEndPlayReason::Type Reason)
 	if (UCotSMonsterDirector* Director{UCotSMonsterDirector::Get(this)}) Director->UnregisterMonster(this);
 
 	Super::EndPlay(Reason);
+}
+
+void AMonsterCharacter::SetSpeedMultiplier(const float Multiplier)
+{
+	UMonsterMovementComponent* Movement{Cast<UMonsterMovementComponent>(GetCharacterMovement())};
+	if (!Movement || FMath::IsNearlyEqual(Movement->GetSpeedMultiplier(), Multiplier)) return;
+
+	Movement->SetSpeedMultiplier(Multiplier);
+	UE_LOG(LogCotS, Log, TEXT("Monster %s: speed multiplier %.2f"), *GetName(), Multiplier);
 }
 
 void AMonsterCharacter::SetDormant(const bool bNewDormant)

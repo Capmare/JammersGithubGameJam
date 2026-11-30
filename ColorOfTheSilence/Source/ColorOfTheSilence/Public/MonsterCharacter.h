@@ -15,7 +15,7 @@ class COLOROFTHESILENCE_API AMonsterCharacter : public ACharacter
 	GENERATED_BODY()
 
 public:
-	AMonsterCharacter();
+	AMonsterCharacter(const FObjectInitializer& ObjectInitializer);
 
 	virtual void Tick(float DeltaTime) override;
 	virtual void CalcCamera(float DeltaTime, FMinimalViewInfo& OutResult) override;
@@ -43,6 +43,8 @@ public:
 
 	UFUNCTION(BlueprintCallable, BlueprintPure, Category = "CotS|Grab")
 	bool IsGrabbing() const { return bGrabbing; }
+
+	void SetSpeedMultiplier(float Multiplier);
 
 	const TCHAR* GetModeLabel() const;
 

@@ -66,6 +66,11 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "CotS|Director")
 	void NotifyPlayerFound();
 
+	void NotifyKeyCollectedAt(FVector Location);
+
+	UFUNCTION(BlueprintCallable, BlueprintPure, Category = "CotS|Director")
+	bool IsSectionKeyCollected(int32 Section) const { return KeyCollectedSections.Contains(Section); }
+
 	void RegisterSpawnPoint(AMonsterSpawnPoint* Point);
 	void UnregisterSpawnPoint(const AMonsterSpawnPoint* Point);
 
@@ -139,12 +144,17 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "CotS|Director", meta = (ClampMin = "0"))
 	float AttackCooldownSeconds{30.f};
 
+	// Applies while the player is in a section whose key is collected
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "CotS|Director", meta = (ClampMin = "0"))
+	float KeyCollectedSpeedMultiplier{1.5f};
+
 	// A spawn point with no nav mesh inside this box is skipped
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "CotS|Director")
 	FVector SpawnNavProjectExtent{200.0, 200.0, 1000.0};
 
 private:
 	int32 PlayerSection{INDEX_NONE};
+	TSet<int32> KeyCollectedSections;
 	bool bMonstersActive{};
 	float Pressure{};
 	bool bRetreating{};

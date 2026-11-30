@@ -232,6 +232,7 @@ bool UCotSObjectiveSubsystem::ReportKeyCollected(const AKeyPickup* Key)
 	}
 
 	++CollectedKeys;
+	if (UCotSMonsterDirector* Director{UCotSMonsterDirector::Get(this)}) Director->NotifyKeyCollectedAt(Key->GetActorLocation());
 	UE_LOG(LogCotS, Log, TEXT("Key counted: %d / %d"), CollectedKeys, KeysRequired);
 
 	// The first key starts the sound world first, so the hint of this key still counts

@@ -3,6 +3,14 @@
 #include "Components/StateTreeAIComponent.h"
 #include "CotSObjectiveSubsystem.h"
 #include "StateTree.h"
+#include "MonsterCharacter.h"
+#include "MonsterFreezeComponent.h"
+#include "Navigation/PathFollowingComponent.h"
+
+namespace
+{
+	constexpr float StuckCheckInterval{0.25f};
+}
 
 AMonsterController::AMonsterController()
 {
@@ -42,6 +50,38 @@ void AMonsterController::BeginPlay()
 	Super::BeginPlay();
 
 	if (GetPawn()) ResetBehavior();
+	GetWorldTimerManager().SetTimer(StuckTimer, this, &AMonsterController::CheckStuckMove, StuckCheckInterval, true);
+}
+
+void AMonsterController::EndPlay(const EEndPlayReason::Type Reason)
+{
+	GetWorldTimerManager().ClearTimer(StuckTimer);
+
+	Super::EndPlay(Reason);
+}
+
+void AMonsterController::CheckStuckMove()
+{
+	const AMonsterCharacter* Monster{Cast<AMonsterCharacter>(GetPawn())};
+	const UPathFollowingComponent* Follower{GetPathFollowingComponent()};
+	const UMonsterFreezeComponent* Freeze{Monster ? Monster->GetFreezeComponent() : nullptr};
+	const EPathFollowingStatus::Type Status{Follower ? Follower->GetStatus() : EPathFollowingStatus::Idle};
+	const bool bTryingToMove{Status == EPathFollowingStatus::Moving || Status == EPathFollowingStatus::Waiting};
+	const bool bWatch{Monster && StateTreeComponent->IsRunning() && bTryingToMove && !Monster->IsDormant() && !Monster->IsGrabbing() && !(Freeze && Freeze->IsFrozen())};
+
+	if (!bWatch || FVector::Dist(Monster->GetActorLocation(), StuckAnchor) > StuckMoveDistance)
+	{
+		StuckTime = 0.f;
+		if (Monster) StuckAnchor = Monster->GetActorLocation();
+		return;
+	}
+
+	StuckTime += StuckCheckInterval;
+	if (StuckTime < StuckMoveSeconds) return;
+
+	UE_LOG(LogCotS, Log, TEXT("Monster AI: move is stuck for %.1f s (path status %d, %s). Restart the behavior."), StuckTime, static_cast<int32>(Status), *DescribeBehavior());
+	StuckTime = 0.f;
+	ResetBehavior();
 }
 
 void AMonsterController::OnPossess(APawn* InPawn)
@@ -57,5 +97,6 @@ FString AMonsterController::DescribeBehavior() const
 #if WITH_GAMEPLAY_DEBUGGER
 	for (const FName& Name : StateTreeComponent->GetActiveStateNames()) States += Name.ToString() + TEXT(" > ");
 #endif
-	return FString::Printf(TEXT("running %d status %d states [%s]"), StateTreeComponent->IsRunning(), static_cast<int32>(StateTreeComponent->GetStateTreeRunStatus()), *States);
+	const UPathFollowingComponent* Follower{GetPathFollowingComponent()};
+	return FString::Printf(TEXT("running %d status %d path %d states [%s]"), StateTreeComponent->IsRunning(), static_cast<int32>(StateTreeComponent->GetStateTreeRunStatus()), Follower ? static_cast<int32>(Follower->GetStatus()) : -1, *States);
 }
