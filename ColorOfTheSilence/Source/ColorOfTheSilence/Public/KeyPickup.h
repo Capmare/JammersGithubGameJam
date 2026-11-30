@@ -13,6 +13,7 @@ class USphereComponent;
 class USkeletalMeshComponent;
 class UAnimationAsset;
 class USkeletalMesh;
+class UPrimitiveComponent;
 
 /**
  * A key the player can pick up.
@@ -45,6 +46,11 @@ public:
 	UFUNCTION(BlueprintCallable, BlueprintPure, Category = "CotS")
 	bool IsCollected() const { return bCollected; }
 
+	UFUNCTION(BlueprintCallable, BlueprintPure, Category = "CotS")
+	bool IsHeld() const { return bHeld; }
+
+	void Launch(const FVector& Velocity, bool bMakeNoise = true);
+
 	/**
 	 * Give this key to the player.
 	 * Collector is the pawn that pressed the interact key on this key.
@@ -56,6 +62,10 @@ public:
 protected:
 	virtual void OnConstruction(const FTransform& Transform) override;
 	virtual void BeginPlay() override;
+	virtual void NotifyHit(UPrimitiveComponent* MyComp, AActor* Other, UPrimitiveComponent* OtherComp, bool bSelfMoved, FVector HitLocation, FVector HitNormal, FVector NormalImpulse, const FHitResult& Hit) override;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "CotS", meta = (AllowPrivateAccess = "true"))
+	TObjectPtr<USphereComponent> PhysicsBody{};
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "CotS", meta = (AllowPrivateAccess = "true"))
 	TObjectPtr<USceneComponent> KeyRoot{};
@@ -85,15 +95,35 @@ protected:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "CotS|Interact", meta = (AllowPrivateAccess = "true", ClampMin = "1.0"))
 	float InteractRadius{50.f};
 
-	/** Destroy the key actor when the player collects it. */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "CotS", meta = (AllowPrivateAccess = "true"))
-	bool bDestroyOnCollect{true};
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "CotS|Throw", meta = (AllowPrivateAccess = "true", ClampMin = "0.01"))
+	float HeldScale{0.1f};
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "CotS|Throw", meta = (AllowPrivateAccess = "true", ClampMin = "1"))
+	float CollisionRadius{15.f};
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "CotS|Throw", meta = (AllowPrivateAccess = "true", ClampMin = "0.1"))
+	float MassKg{0.5f};
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "CotS|Throw", meta = (AllowPrivateAccess = "true", ClampMin = "0", ClampMax = "1"))
+	float GroundNormalMinZ{0.7f};
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "CotS|Throw", meta = (AllowPrivateAccess = "true", ClampMin = "0"))
+	float ImpactHintStrength{1.f};
 
 	/** Only a pawn the player controls can collect the key. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "CotS", meta = (AllowPrivateAccess = "true"))
 	bool bPlayerOnly{true};
 
 private:
+	void FreezePhysics();
+	void PlayIdleAnim() const;
+	void SetHeld(bool bNewHeld);
+
 	TWeakObjectPtr<AKeySpot> SourceSpot{};
+	FTimerHandle FreezeTimer{};
+	FVector GroundScale{FVector::OneVector};
 	bool bCollected{};
+	bool bHeld{};
+	bool bLaunched{};
+	bool bThrownPending{};
 };

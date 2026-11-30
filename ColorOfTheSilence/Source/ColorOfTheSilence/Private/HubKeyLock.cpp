@@ -5,6 +5,9 @@
 
 #include "CotSObjectiveSubsystem.h"
 #include "Components/SceneComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "KeyPickup.h"
+#include "../PlayerCharacter.h"
 #include "Components/SkeletalMeshComponent.h"
 
 AHubKeyLock::AHubKeyLock()
@@ -36,6 +39,14 @@ void AHubKeyLock::PickUp_Implementation(AActor* Interactor)
 		return;
 	}
 
+	APlayerCharacter* Player{Cast<APlayerCharacter>(Interactor)};
+	if (!Player || !Cast<AKeyPickup>(Player->GetHeldItem()))
+	{
+		UE_LOG(LogCotS, Log, TEXT("Hub lock '%s' rejects the item. The player does not hold a key."), *GetName());
+		OnKeyInsertFailed.Broadcast();
+		return;
+	}
+
 	UCotSObjectiveSubsystem* Subsystem{UCotSObjectiveSubsystem::Get(this)};
 	if (Subsystem) Subsystem->SetHubLocation(GetActorLocation());
 	if (!Subsystem || !Subsystem->ReportKeyPlacedInHub())
@@ -45,6 +56,7 @@ void AHubKeyLock::PickUp_Implementation(AActor* Interactor)
 		return;
 	}
 
+	if (AActor* Key{Player->TakeHeldItem()}) Key->Destroy();
 	++InsertedKeys;
 	OnKeyInserted.Broadcast(InsertedKeys, GetSlotCount());
 }

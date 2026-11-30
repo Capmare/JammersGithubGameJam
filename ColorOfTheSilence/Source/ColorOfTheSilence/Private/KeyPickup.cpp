@@ -10,11 +10,26 @@
 #include "Engine/SkeletalMesh.h"
 #include "GameFramework/Pawn.h"
 #include "KeySpot.h"
+#include "CotSMonsterDirector.h"
+#include "TimerManager.h"
+#include "PhysicalMaterials/PhysicalMaterial.h"
 
 AKeyPickup::AKeyPickup()
 {
+	PhysicsBody = CreateDefaultSubobject<USphereComponent>(TEXT("PhysicsBody"));
+	SetRootComponent(PhysicsBody);
+	PhysicsBody->InitSphereRadius(CollisionRadius);
+	PhysicsBody->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	PhysicsBody->SetSimulatePhysics(false);
+	PhysicsBody->SetNotifyRigidBodyCollision(true);
+	PhysicsBody->SetCanEverAffectNavigation(false);
+	PhysicsBody->BodyInstance.DOFMode = EDOFMode::SixDOF;
+	PhysicsBody->BodyInstance.bLockXRotation = true;
+	PhysicsBody->BodyInstance.bLockYRotation = true;
+	PhysicsBody->BodyInstance.bLockZRotation = true;
+
 	KeyRoot = CreateDefaultSubobject<USceneComponent>(TEXT("KeyRoot"));
-	SetRootComponent(KeyRoot);
+	KeyRoot->SetupAttachment(PhysicsBody);
 
 	// A new name, so the old static mesh settings in BP_KeyPickup do not load into a component of another class
 	KeySkeletalMesh = CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("KeySkeletalMesh"));
@@ -49,20 +64,35 @@ void AKeyPickup::BeginPlay()
 	Super::BeginPlay();
 
 	InteractVolume->SetSphereRadius(InteractRadius);
+	PhysicsBody->SetSphereRadius(CollisionRadius);
+	PhysicsBody->SetMassOverrideInKg(NAME_None, MassKg);
+
+	UPhysicalMaterial* PhysMaterial{NewObject<UPhysicalMaterial>(this)};
+	PhysMaterial->Restitution = 0.f;
+	PhysMaterial->Friction = 1.f;
+	PhysMaterial->bOverrideRestitutionCombineMode = true;
+	PhysMaterial->RestitutionCombineMode = EFrictionCombineMode::Min;
+	PhysicsBody->SetPhysMaterialOverride(PhysMaterial);
+
 	KeySkeletalMesh->SetBoundsScale(KeyBoundsScale);
+	GroundScale = KeyRoot->GetRelativeScale3D();
+	PlayIdleAnim();
+}
+
+void AKeyPickup::PlayIdleAnim() const
+{
 	UAnimationAsset* Anim{IdleAnim.IsNull() ? KeySkeletalMesh->AnimationData.AnimToPlay.Get() : IdleAnim.LoadSynchronous()};
-	if (Anim && KeySkeletalMesh->GetSkeletalMeshAsset())
-	{
-		KeySkeletalMesh->PlayAnimation(Anim, true);
-		UE_LOG(LogCotS, Log, TEXT("Key '%s' loops %s on %s."), *GetName(), *Anim->GetName(), *GetNameSafe(KeySkeletalMesh->GetSkeletalMeshAsset()));
-	}
+	if (!Anim || !KeySkeletalMesh->GetSkeletalMeshAsset()) return;
+
+	KeySkeletalMesh->PlayAnimation(Anim, true);
+	UE_LOG(LogCotS, Verbose, TEXT("Key '%s' loops %s on %s."), *GetName(), *Anim->GetName(), *GetNameSafe(KeySkeletalMesh->GetSkeletalMeshAsset()));
 }
 
 void AKeyPickup::PickUp_Implementation(AActor* Interactor)
 {
-	if (bCollected || !Interactor)
+	if (bHeld || !Interactor)
 	{
-		UE_LOG(LogCotS, Verbose, TEXT("Key '%s' ignores the interact call. Already collected: %d"), *GetName(), bCollected ? 1 : 0);
+		UE_LOG(LogCotS, Verbose, TEXT("Key '%s' ignores the interact call. Held: %d"), *GetName(), bHeld ? 1 : 0);
 		return;
 	}
 
@@ -76,7 +106,62 @@ void AKeyPickup::PickUp_Implementation(AActor* Interactor)
 		}
 	}
 
-	Collect(Interactor);
+	if (bCollected || Collect(Interactor)) SetHeld(true);
+}
+
+void AKeyPickup::SetHeld(const bool bNewHeld)
+{
+	bHeld = bNewHeld;
+	bLaunched = false;
+	GetWorldTimerManager().ClearTimer(FreezeTimer);
+	FreezeTimer.Invalidate();
+	PhysicsBody->SetSimulatePhysics(false);
+	PhysicsBody->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	SetActorEnableCollision(!bNewHeld);
+	KeyRoot->SetRelativeScale3D(bNewHeld ? GroundScale * HeldScale : GroundScale);
+}
+
+void AKeyPickup::Launch(const FVector& Velocity, const bool bMakeNoise)
+{
+	SetHeld(false);
+	bLaunched = true;
+	bThrownPending = bMakeNoise;
+	PhysicsBody->SetCollisionProfileName(TEXT("PhysicsActor"));
+	PhysicsBody->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore);
+	PhysicsBody->SetCollisionResponseToChannel(ECC_Camera, ECR_Ignore);
+	PhysicsBody->SetCollisionResponseToChannel(ECC_Visibility, ECR_Ignore);
+	PhysicsBody->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+	PhysicsBody->SetEnableGravity(true);
+	PhysicsBody->SetSimulatePhysics(true);
+	PhysicsBody->WakeAllRigidBodies();
+	PhysicsBody->SetPhysicsLinearVelocity(Velocity);
+	PhysicsBody->SetPhysicsAngularVelocityInDegrees(FVector::ZeroVector);
+	PlayIdleAnim();
+}
+
+void AKeyPickup::FreezePhysics()
+{
+	FreezeTimer.Invalidate();
+	bLaunched = false;
+	PhysicsBody->SetSimulatePhysics(false);
+	PhysicsBody->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	SetActorRotation(FRotator{0.0, GetActorRotation().Yaw, 0.0});
+	PlayIdleAnim();
+}
+
+void AKeyPickup::NotifyHit(UPrimitiveComponent* MyComp, AActor* Other, UPrimitiveComponent* OtherComp, const bool bSelfMoved, const FVector HitLocation, const FVector HitNormal, const FVector NormalImpulse, const FHitResult& Hit)
+{
+	Super::NotifyHit(MyComp, Other, OtherComp, bSelfMoved, HitLocation, HitNormal, NormalImpulse, Hit);
+
+	if (bLaunched && Hit.ImpactNormal.Z >= GroundNormalMinZ && !FreezeTimer.IsValid())
+	{
+		FreezeTimer = GetWorldTimerManager().SetTimerForNextTick(this, &AKeyPickup::FreezePhysics);
+	}
+
+	if (!bThrownPending) return;
+
+	bThrownPending = false;
+	if (ImpactHintStrength > 0.f) UCotSMonsterDirector::SendHint(this, HitLocation, ImpactHintStrength, TEXT("KeyImpact"));
 }
 
 AKeySpot* AKeyPickup::GetSourceSpot() const
@@ -137,19 +222,8 @@ bool AKeyPickup::Collect(AActor* Collector)
 
 	if (AKeySpot* Spot{GetSourceSpot()}; Spot && Spot->GetSpawnedKey() == this)
 	{
-		Spot->ClearSpawnedKey();
+		Spot->ReleaseSpawnedKey();
 		UE_LOG(LogCotS, Log, TEXT("KeySpot '%s' is free again."), *Spot->GetName());
-		return true;
-	}
-
-	if (bDestroyOnCollect)
-	{
-		Destroy();
-		UE_LOG(LogCotS, Verbose, TEXT("Key '%s' destroyed itself on collect."), *GetName());
-	}
-	else
-	{
-		UE_LOG(LogCotS, Verbose, TEXT("Key '%s' stays in the world. 'Destroy On Collect' is off."), *GetName());
 	}
 
 	return true;

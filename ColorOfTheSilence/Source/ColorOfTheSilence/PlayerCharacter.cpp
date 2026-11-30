@@ -23,6 +23,7 @@
 #include "InteractableInterface.h"
 #include "PlayerInputDataAsset.h"
 #include "ThrowablePickup.h"
+#include "KeyPickup.h"
 #include "CotSMonsterDirector.h"
 #include "CotSObjectiveSubsystem.h"
 #include "MonsterCharacter.h"
@@ -425,15 +426,38 @@ void APlayerCharacter::ThrowHeldItem()
 	if (bPickedUp) return;
 	if (!bAiming) return;
 
-	AActor* Held{HeldItem};
 	const AController* PlayerController{GetController()};
 	CancelAim();
 
-	if (!IsValid(Held) || !PlayerController) return;
+	if (!IsValid(HeldItem) || !PlayerController) return;
 
 	if (ThrowAnim) PlayAnimMontage(ThrowAnim);
 
+	ReleaseHeldItem(GetThrowDirection() * ThrowSpeed, true);
+	OnObjectThrown.Broadcast();
+}
+
+AActor* APlayerCharacter::TakeHeldItem()
+{
+	AActor* Held{HeldItem};
+	HeldItem = nullptr;
+	if (IsValid(Held)) Held->DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
+	return Held;
+}
+
+void APlayerCharacter::ReleaseHeldItem(const FVector& Velocity, const bool bThrown)
+{
+	AActor* Held{TakeHeldItem()};
+	if (!IsValid(Held)) return;
+
 	const FVector Direction{GetThrowDirection()};
+
+	if (AKeyPickup* Key{Cast<AKeyPickup>(Held)})
+	{
+		Key->SetActorLocationAndRotation(GetThrowStart(), Direction.Rotation(), false, nullptr, ETeleportType::TeleportPhysics);
+		Key->Launch(Velocity, bThrown);
+		return;
+	}
 
 	FActorSpawnParameters SpawnParams{};
 	SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
@@ -442,32 +466,27 @@ void APlayerCharacter::ThrowHeldItem()
 
 	AActor* Thrown{GetWorld()->SpawnActor<AActor>(Held->GetClass(), FTransform{Direction.Rotation(), GetThrowStart()}, SpawnParams)};
 
-	Held->DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
-	Held->Destroy();
-	HeldItem = nullptr;
-
-	if (!Thrown) return;
-
 	AThrowablePickup* HeldThrowable{Cast<AThrowablePickup>(Held)};
 	if (AThrowablePickup* ThrownThrowable{Cast<AThrowablePickup>(Thrown)})
 	{
 		if (HeldThrowable) ThrownThrowable->UseMesh(HeldThrowable->GetCurrentMesh());
-		ThrownThrowable->MarkThrown();
+		if (bThrown) ThrownThrowable->MarkThrown();
 	}
+
+	Held->Destroy();
+	if (!Thrown) return;
 
 	Thrown->FinishSpawning(FTransform{Direction.Rotation(), GetThrowStart()});
 
 	if (AThrowablePickup* ThrownThrowable{Cast<AThrowablePickup>(Thrown)})
 	{
-		ThrownThrowable->Launch(Direction * ThrowSpeed);
+		ThrownThrowable->Launch(Velocity);
 	}
 	else if (UPrimitiveComponent* Body{Cast<UPrimitiveComponent>(Thrown->GetRootComponent())})
 	{
 		Body->SetSimulatePhysics(true);
-		Body->SetPhysicsLinearVelocity(Direction * ThrowSpeed);
+		Body->SetPhysicsLinearVelocity(Velocity);
 	}
-
-	OnObjectThrown.Broadcast();
 }
 
 FVector APlayerCharacter::GetThrowDirection() const
@@ -802,11 +821,13 @@ void APlayerCharacter::TryPickUp()
 // Currently unused, actions can be done here on the player itself
 void APlayerCharacter::PickUp(AActor* TargetActor)
 {
+	if (!IsValid(TargetActor) || TargetActor == HeldItem) return;
+
 	const AThrowablePickup* Throwable{Cast<AThrowablePickup>(TargetActor)};
-	if (!IsValid(Throwable) || !Throwable->IsHeld())
-	{
-		return;
-	}
+	const AKeyPickup* Key{Cast<AKeyPickup>(TargetActor)};
+	if (!(Throwable && Throwable->IsHeld()) && !(Key && Key->IsHeld())) return;
+
+	if (IsValid(HeldItem)) ReleaseHeldItem(FVector::ZeroVector, false);
 
 	HeldItem = TargetActor;
 	TargetActor->AttachToComponent(GetMesh(), FAttachmentTransformRules::SnapToTargetNotIncludingScale, HandSocketName);
