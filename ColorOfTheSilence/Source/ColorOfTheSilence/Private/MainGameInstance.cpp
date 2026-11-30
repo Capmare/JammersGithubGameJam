@@ -86,37 +86,39 @@ void UMainGameInstance::LoadGame(FString SaveSlotName)
 
 TArray<FIntPoint> UMainGameInstance::GetResolutionList()
 {
-	TArray<FIntPoint> Resolutions{};
-	UKismetSystemLibrary::GetSupportedFullscreenResolutions(Resolutions);
-	
-	if (!Resolutions.IsEmpty()) 
-		return Resolutions;
-
 	static const TArray<FIntPoint> Common
 	{
 		{1280, 720}, {1366, 768}, {1600, 900}, {1920, 1080},
 		{2560, 1080}, {2560, 1440}, {3440, 1440}, {3840, 2160}
 	};
-	
-	
-	const FIntPoint DesktopSize{UGameUserSettings::GetGameUserSettings()->GetScreenResolution()};
-	
+
+	TArray<FIntPoint> Resolutions{};
+	UKismetSystemLibrary::GetSupportedFullscreenResolutions(Resolutions);
+
+	const FIntPoint DesktopSize{UGameUserSettings::GetGameUserSettings()->GetDesktopResolution()};
 	for (const FIntPoint& Resolution : Common)
 	{
-		if (Resolution.X <= DesktopSize.X && Resolution.Y <= DesktopSize.Y)
-			Resolutions.Add( Resolution);
+		if (Resolution.X <= DesktopSize.X && Resolution.Y <= DesktopSize.Y) Resolutions.AddUnique(Resolution);
 	}
-	
+	if (DesktopSize.X > 0 && DesktopSize.Y > 0) Resolutions.AddUnique(DesktopSize);
+
+	Resolutions.Sort([](const FIntPoint& A, const FIntPoint& B) { return A.X != B.X ? A.X < B.X : A.Y < B.Y; });
 	return Resolutions;
-	
 }
 
 void UMainGameInstance::ApplyResolution(const FGameSettings& GameSettinParams)
 {
 	UGameUserSettings* Settings{ UGameUserSettings::GetGameUserSettings() };
-	Settings->SetScreenResolution(GameSettinParams.Resolution);
+	if (!Settings || GameSettinParams.Resolution.X <= 0 || GameSettinParams.Resolution.Y <= 0)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("ApplyResolution: invalid resolution %dx%d"), GameSettinParams.Resolution.X, GameSettinParams.Resolution.Y);
+		return;
+	}
+
 	Settings->SetFullscreenMode(GameSettinParams.WindowMode);
-	Settings->ApplySettings(true);
+	Settings->SetScreenResolution(GameSettinParams.Resolution);
+	Settings->ApplySettings(false);
+	UE_LOG(LogTemp, Log, TEXT("ApplyResolution: %dx%d, mode %d. Now %dx%d"), GameSettinParams.Resolution.X, GameSettinParams.Resolution.Y, static_cast<int32>(GameSettinParams.WindowMode.GetValue()), Settings->GetScreenResolution().X, Settings->GetScreenResolution().Y);
 }
 
 void UMainGameInstance::OnGameLoaded(const FString& SlotName, const int32 UserIndex, USaveGame* LoadedGameData)
