@@ -8,13 +8,14 @@
 #include "Components/StaticMeshComponent.h"
 #include "KeyPickup.h"
 #include "../PlayerCharacter.h"
+#include "Components/SkeletalMeshComponent.h"
 
 AHubKeyLock::AHubKeyLock()
 {
 	LockRoot = CreateDefaultSubobject<USceneComponent>(TEXT("LockRoot"));
 	SetRootComponent(LockRoot);
 
-	LockMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("LockMesh"));
+	LockMesh = CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("LockMesh"));
 	LockMesh->SetupAttachment(LockRoot);
 	LockMesh->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
 	LockMesh->SetCollisionResponseToAllChannels(ECR_Block);
