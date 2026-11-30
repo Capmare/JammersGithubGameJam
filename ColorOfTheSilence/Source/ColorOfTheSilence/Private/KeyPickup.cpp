@@ -8,7 +8,6 @@
 #include "Animation/AnimationAsset.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
-#include "UObject/ConstructorHelpers.h"
 #include "GameFramework/Pawn.h"
 #include "KeySpot.h"
 
@@ -23,11 +22,6 @@ AKeyPickup::AKeyPickup()
 	KeySkeletalMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	KeySkeletalMesh->SetGenerateOverlapEvents(false);
 
-	static ConstructorHelpers::FObjectFinder<USkeletalMesh> KeyMeshFinder(TEXT("/Game/Characters/AdditionalAnim/R_Key.R_Key"));
-	static ConstructorHelpers::FObjectFinder<UAnimationAsset> WingFlapFinder(TEXT("/Game/Characters/AdditionalAnim/Anim_KeyWingFlap.Anim_KeyWingFlap"));
-	if (KeyMeshFinder.Succeeded()) KeySkeletalMesh->SetSkeletalMeshAsset(KeyMeshFinder.Object);
-	if (WingFlapFinder.Succeeded()) IdleAnim = WingFlapFinder.Object;
-
 	InteractVolume = CreateDefaultSubobject<USphereComponent>(TEXT("InteractVolume"));
 	InteractVolume->SetupAttachment(KeyRoot);
 	InteractVolume->SetSphereRadius(InteractRadius);
@@ -39,13 +33,24 @@ AKeyPickup::AKeyPickup()
 	InteractVolume->SetCanEverAffectNavigation(false);
 }
 
+void AKeyPickup::OnConstruction(const FTransform& Transform)
+{
+	Super::OnConstruction(Transform);
+
+	if (!KeySkeletalMesh->GetSkeletalMeshAsset() && !KeyMesh.IsNull())
+	{
+		if (USkeletalMesh* Mesh{KeyMesh.LoadSynchronous()}) KeySkeletalMesh->SetSkeletalMeshAsset(Mesh);
+		else UE_LOG(LogCotS, Warning, TEXT("Key '%s' cannot load the mesh %s."), *GetName(), *KeyMesh.ToString());
+	}
+}
+
 void AKeyPickup::BeginPlay()
 {
 	Super::BeginPlay();
 
 	InteractVolume->SetSphereRadius(InteractRadius);
 	KeySkeletalMesh->SetBoundsScale(KeyBoundsScale);
-	UAnimationAsset* Anim{IdleAnim ? IdleAnim.Get() : KeySkeletalMesh->AnimationData.AnimToPlay.Get()};
+	UAnimationAsset* Anim{IdleAnim.IsNull() ? KeySkeletalMesh->AnimationData.AnimToPlay.Get() : IdleAnim.LoadSynchronous()};
 	if (Anim && KeySkeletalMesh->GetSkeletalMeshAsset())
 	{
 		KeySkeletalMesh->PlayAnimation(Anim, true);
