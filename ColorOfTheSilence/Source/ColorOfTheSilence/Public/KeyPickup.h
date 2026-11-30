@@ -12,6 +12,7 @@ class USceneComponent;
 class USphereComponent;
 class USkeletalMeshComponent;
 class UAnimationAsset;
+class USkeletalMesh;
 
 /**
  * A key the player can pick up.
@@ -53,6 +54,7 @@ public:
 	bool Collect(AActor* Collector);
 
 protected:
+	virtual void OnConstruction(const FTransform& Transform) override;
 	virtual void BeginPlay() override;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "CotS", meta = (AllowPrivateAccess = "true"))
@@ -63,7 +65,10 @@ protected:
 
 	// Loops on KeySkeletalMesh from BeginPlay, for example Anim_KeyWingFlap. Empty uses Anim to Play of the mesh, also in a loop
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "CotS|Visual", meta = (AllowPrivateAccess = "true"))
-	TObjectPtr<UAnimationAsset> IdleAnim{};
+	TSoftObjectPtr<UAnimationAsset> IdleAnim{FSoftObjectPath{TEXT("/Game/Characters/AdditionalAnim/Anim_KeyWingFlap.Anim_KeyWingFlap")}};
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "CotS|Visual", meta = (AllowPrivateAccess = "true"))
+	TSoftObjectPtr<USkeletalMesh> KeyMesh{FSoftObjectPath{TEXT("/Game/Characters/AdditionalAnim/R_Key.R_Key")}};
 
 	// R_Key has no physics asset, so its bounds ignore the animation and the camera can cull the key
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "CotS|Visual", meta = (AllowPrivateAccess = "true", ClampMin = "1"))

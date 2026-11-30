@@ -139,6 +139,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "CotS|Director", meta = (ClampMin = "0"))
 	float AttackCooldownSeconds{30.f};
 
+	// A spawn point with no nav mesh inside this box is skipped
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "CotS|Director")
+	FVector SpawnNavProjectExtent{200.0, 200.0, 1000.0};
+
 private:
 	int32 PlayerSection{INDEX_NONE};
 	bool bMonstersActive{};
