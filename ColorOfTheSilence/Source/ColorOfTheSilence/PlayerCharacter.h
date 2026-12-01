@@ -63,6 +63,9 @@ public:
 
 	virtual AActor* GetHeldItem() override { return HeldItem; }
 
+	UFUNCTION(BlueprintCallable, BlueprintPure, Category = "CotS|Emotes")
+	bool CanEmote() const;
+
 	AActor* TakeHeldItem();
 
 	// Starts the sound world. The world then swaps back and forth at random times
@@ -176,6 +179,7 @@ private:
 	void PlayBackflip() { PlayEmote(BackflipAnim); }
 	void PlayScuba() { PlayEmote(ScubaAnim); }
 	void PlayTwerk() { PlayEmote(TwerkAnim); }
+	void PlayUpEmote() { PlayEmote(UpEmoteAnim); }
 	void StopEmote();
 	bool IsEmoting() const;
 	void ExitCrouch();
@@ -235,6 +239,9 @@ private:
 	TObjectPtr<UAnimSequenceBase> ScubaAnim{};
 
 	UPROPERTY(BlueprintReadWrite, EditAnywhere, meta=(AllowPrivateAccess="true"), Category = "CotS|Emotes")
+	TObjectPtr<UAnimSequenceBase> UpEmoteAnim{};
+
+	UPROPERTY(BlueprintReadWrite, EditAnywhere, meta=(AllowPrivateAccess="true"), Category = "CotS|Emotes")
 	FName EmoteSlotName{TEXT("DefaultSlot")};
 
 	UPROPERTY(BlueprintReadWrite, EditAnywhere, meta=(AllowPrivateAccess="true", ClampMin="0"), Category = "CotS|Emotes")
@@ -253,11 +260,17 @@ private:
 	UPROPERTY(BlueprintReadWrite, EditAnywhere, meta=(AllowPrivateAccess="true"), Category = "CotS|Emotes")
 	TArray<FKey> ScubaKeys{};
 
+	UPROPERTY(BlueprintReadWrite, EditAnywhere, meta=(AllowPrivateAccess="true"), Category = "CotS|Emotes")
+	TArray<FKey> UpEmoteKeys{EKeys::Gamepad_DPad_Up};
+
 	UPROPERTY(Transient)
 	TObjectPtr<UInputAction> BackflipAction{};
 
 	UPROPERTY(Transient)
 	TObjectPtr<UInputAction> ScubaAction{};
+
+	UPROPERTY(Transient)
+	TObjectPtr<UInputAction> UpEmoteAction{};
 
 	UPROPERTY(Transient)
 	TObjectPtr<UInputMappingContext> EmoteMappingContext{};

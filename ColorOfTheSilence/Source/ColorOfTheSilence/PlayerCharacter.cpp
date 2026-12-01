@@ -110,6 +110,7 @@ void APlayerCharacter::ResolveEmoteActions()
 {
 	if (!BackflipAction) BackflipAction = InputReference && InputReference->Backflip ? InputReference->Backflip.Get() : LoadObject<UInputAction>(nullptr, TEXT("/Game/Native/Input/IA_Backflip.IA_Backflip"));
 	if (!ScubaAction) ScubaAction = InputReference && InputReference->Scuba ? InputReference->Scuba.Get() : LoadObject<UInputAction>(nullptr, TEXT("/Game/Native/Input/IA_Scuba.IA_Scuba"));
+	if (!UpEmoteAction) UpEmoteAction = InputReference && InputReference->UpEmote ? InputReference->UpEmote.Get() : NewObject<UInputAction>(this, TEXT("IA_UpEmote"));
 }
 
 void APlayerCharacter::AddEmoteMappings(UEnhancedInputLocalPlayerSubsystem& Subsystem)
@@ -120,6 +121,7 @@ void APlayerCharacter::AddEmoteMappings(UEnhancedInputLocalPlayerSubsystem& Subs
 	EmoteMappingContext->UnmapAll();
 	for (const FKey& Key : BackflipKeys) if (BackflipAction && Key.IsValid()) EmoteMappingContext->MapKey(BackflipAction, Key);
 	for (const FKey& Key : ScubaKeys) if (ScubaAction && Key.IsValid()) EmoteMappingContext->MapKey(ScubaAction, Key);
+	for (const FKey& Key : UpEmoteKeys) if (UpEmoteAction && Key.IsValid()) EmoteMappingContext->MapKey(UpEmoteAction, Key);
 	Subsystem.AddMappingContext(EmoteMappingContext, 1);
 	UE_LOG(LogCotS, Log, TEXT("Emote keys mapped: backflip action %s (%d keys), scuba action %s (%d keys)"), *GetNameSafe(BackflipAction), BackflipKeys.Num(), *GetNameSafe(ScubaAction), ScubaKeys.Num());
 }
@@ -345,6 +347,7 @@ void APlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCom
 	ResolveEmoteActions();
 	if (BackflipAction) EnhancedInput->BindAction(BackflipAction, ETriggerEvent::Started, this, &APlayerCharacter::PlayBackflip);
 	if (ScubaAction) EnhancedInput->BindAction(ScubaAction, ETriggerEvent::Started, this, &APlayerCharacter::PlayScuba);
+	if (UpEmoteAction) EnhancedInput->BindAction(UpEmoteAction, ETriggerEvent::Started, this, &APlayerCharacter::PlayUpEmote);
 }
 
 void APlayerCharacter::ApplyMovementInput(const FInputActionValue& Value)
@@ -565,10 +568,15 @@ bool APlayerCharacter::IsJumping() const
 	return JumpAnim && AnimInstance && AnimInstance->Montage_IsPlaying(JumpAnim);
 }
 
+bool APlayerCharacter::CanEmote() const
+{
+	return GetMesh()->GetAnimInstance() && !bPickedUp && !bAiming && !bCalm && !bIsCrouched && !IsTiredPausing() && !IsJumping() && !IsStandingUp() && !IsEmoting() && !GetCharacterMovement()->IsFalling();
+}
+
 void APlayerCharacter::PlayEmote(UAnimSequenceBase* Anim)
 {
 	UAnimInstance* AnimInstance{GetMesh()->GetAnimInstance()};
-	if (!Anim || !AnimInstance || bPickedUp || bAiming || bCalm || bIsCrouched || IsTiredPausing() || IsJumping() || IsStandingUp() || IsEmoting() || GetCharacterMovement()->IsFalling())
+	if (!Anim || !CanEmote())
 	{
 		UE_LOG(LogCotS, Log, TEXT("Emote blocked: anim %s, anim instance %d, picked up %d, aiming %d, calm %d, crouched %d, tired %d, jumping %d, standing up %d, emoting %d, falling %d"),
 			*GetNameSafe(Anim), AnimInstance != nullptr, bPickedUp, bAiming, bCalm, bIsCrouched, IsTiredPausing(), IsJumping(), IsStandingUp(), IsEmoting(), GetCharacterMovement()->IsFalling());
@@ -1040,6 +1048,11 @@ void APlayerCharacter::UpdateStruggle(const float DeltaTime)
 	{
 		SetActorLocation(Holder->GetHoldLocation(), false, nullptr, ETeleportType::TeleportPhysics);
 		ApplyBitePose(*Holder);
+	}
+
+	if (UAnimInstance* AnimInstance{GetMesh()->GetAnimInstance()}; AnimInstance && TwerkAnim && AnimInstance->Montage_IsPlaying(TwerkAnim))
+	{
+		AnimInstance->Montage_Stop(EmoteBlendSeconds, TwerkAnim);
 	}
 
 	PickedUpLogTimer += DeltaTime;

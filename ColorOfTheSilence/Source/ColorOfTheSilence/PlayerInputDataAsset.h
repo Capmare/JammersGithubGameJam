@@ -62,5 +62,8 @@ public:
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "CotS|Emotes")
 	TObjectPtr<UInputAction> Twerk{};
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "CotS|Emotes")
+	TObjectPtr<UInputAction> UpEmote{};
 	
 };
