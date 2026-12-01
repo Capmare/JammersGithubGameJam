@@ -5,6 +5,7 @@
 #include "CotSDifficulty.h"
 #include "GameFramework/Character.h"
 #include "PlayerCharacterInterface.h"
+#include "CotSObjectiveSubsystem.h"
 #include "PlayerCharacter.generated.h"
 
 struct FInputActionValue;
@@ -22,6 +23,7 @@ class USceneComponent;
 class USoundBase;
 class UAnimSequenceBase;
 class AMonsterCharacter;
+class UUserWidget;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnCotSPickedUp, AMonsterCharacter*, Monster);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnCotSStruggleStarted, float, TimeLimit);
@@ -207,6 +209,9 @@ private:
 
 	UPROPERTY()
 	AActor* HeldItem{ nullptr };
+
+	FTransform PickedUpMeshTransform{};
+	void ApplyBitePose(const AMonsterCharacter& Monster) const;
 
 	bool bAiming{};
 	FRotator AimBaseRotation{};
@@ -450,6 +455,15 @@ private:
 	// Use WBP_NeutralToPressed after you set its parent class to CotSButtonPromptWidget
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, meta=(AllowPrivateAccess="true"), Category = "CotS|QTE")
 	TSubclassOf<UCotSButtonPromptWidget> QTEPromptWidgetClass{};
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, meta=(AllowPrivateAccess="true"), Category = "CotS|GameEnd")
+	TSubclassOf<UUserWidget> GameEndWidgetClass{};
+
+	UPROPERTY(BlueprintReadOnly, meta=(AllowPrivateAccess="true"), Category = "CotS|GameEnd")
+	TObjectPtr<UUserWidget> GameEndWidget{};
+
+	UFUNCTION()
+	void HandleGameEnded(EGameOutcome Outcome);
 
 	// Used when no menu has set a difficulty, for example when you play a level directly in the editor
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, meta=(AllowPrivateAccess="true"), Category = "CotS|QTE")

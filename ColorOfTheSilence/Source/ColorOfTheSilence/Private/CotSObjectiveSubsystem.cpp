@@ -266,24 +266,26 @@ bool UCotSObjectiveSubsystem::ReportKeyPlacedInHub()
 	}
 	OnKeyPlacedInHub.Broadcast(PlacedKeys, KeysRequired);
 
-	if (PlacedKeys >= KeysRequired)
-	{
-		bGameFinished = true;
-		Outcome = EGameOutcome::Won;
-		OnGameWon.Broadcast();
-	}
-
 	return true;
 }
 
 void UCotSObjectiveSubsystem::ReportPlayerCaught()
 {
-	if (bGameFinished) return;
+	if (EndGame(EGameOutcome::Lost)) UE_LOG(LogCotS, Log, TEXT("Game over: the player was caught."));
+}
+
+bool UCotSObjectiveSubsystem::EndGame(const EGameOutcome NewOutcome)
+{
+	if (bGameFinished || NewOutcome == EGameOutcome::None) return false;
 
 	bGameFinished = true;
-	Outcome = EGameOutcome::Lost;
-	UE_LOG(LogCotS, Log, TEXT("Game over: the player was caught."));
-	OnGameLost.Broadcast();
+	Outcome = NewOutcome;
+	UE_LOG(LogCotS, Log, TEXT("Game ended: %s"), *UEnum::GetValueAsString(Outcome));
+
+	if (Outcome == EGameOutcome::Won) OnGameWon.Broadcast();
+	else OnGameLost.Broadcast();
+	OnGameEnded.Broadcast(Outcome);
+	return true;
 }
 
 void UCotSObjectiveSubsystem::ResetObjectives()

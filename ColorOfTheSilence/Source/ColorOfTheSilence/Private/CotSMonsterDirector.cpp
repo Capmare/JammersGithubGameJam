@@ -385,7 +385,11 @@ void UCotSMonsterDirector::Tick(const float DeltaTime)
 	}
 
 	const double DetectionNow{GetWorld()->GetTimeSeconds()};
-	if (CanAMonsterSeePlayer(*Player)) LastDetectedTime = DetectionNow;
+	if (CanAMonsterSeePlayer(*Player))
+	{
+		LastDetectedTime = DetectionNow;
+		LastSeenLocation = Player->GetActorLocation();
+	}
 
 	const bool bDetected{DetectionNow - LastDetectedTime <= DetectionLingerSeconds};
 	if (bDetected != bPlayerDetected)
@@ -414,6 +418,26 @@ void UCotSMonsterDirector::Tick(const float DeltaTime)
 void UCotSMonsterDirector::NotifyPlayerFound()
 {
 	LastDetectedTime = GetWorld()->GetTimeSeconds();
+	if (const APawn* Player{UGameplayStatics::GetPlayerPawn(this, 0)}) LastSeenLocation = Player->GetActorLocation();
+}
+
+float UCotSMonsterDirector::GetInterestAt(const FVector Location) const
+{
+	const auto Falloff{[this, &Location](const FVector& Source)
+	{
+		return FMath::Max(0.f, 1.f - static_cast<float>(FVector::Dist(Source, Location)) / InterestRadius);
+	}};
+
+	float Interest{};
+	for (const FActiveHint& Hint : Hints) Interest += Hint.Strength * Falloff(Hint.Location);
+
+	if (LastSeenInterestSeconds > 0.f)
+	{
+		const float Age{static_cast<float>(GetWorld()->GetTimeSeconds() - LastDetectedTime)};
+		if (Age < LastSeenInterestSeconds) Interest += LastSeenInterestStrength * (1.f - Age / LastSeenInterestSeconds) * Falloff(LastSeenLocation);
+	}
+
+	return Interest;
 }
 
 bool UCotSMonsterDirector::IsPlayerHidden() const

@@ -71,6 +71,8 @@ public:
 	UCameraComponent* GetGrabCamera() const { return GrabCamera; }
 	FName GetHoldSocketName() const { return HoldSocketName; }
 	FVector GetHoldLocation() const;
+	float GetBiteAlpha() const;
+	FQuat GetBiteRotation() const;
 	const FTransform& GetPlayerHoldTransform() const { return PlayerHoldTransform; }
 	float GetGrabCameraBlendTime() const { return GrabCameraBlendTime; }
 	float GetEscapeDistance() const { return EscapeDistance; }
@@ -99,6 +101,21 @@ protected:
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "CotS|Grab")
 	TObjectPtr<UAnimMontage> CaughtPlayerAnim{};
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "CotS|Grab", meta = (ClampMin = "0"))
+	int32 BiteFrame{137};
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "CotS|Grab")
+	FName BiteSocketName{TEXT("HeadSocket")};
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "CotS|Grab", meta = (ClampMin = "1"))
+	int32 BiteBlendFrames{12};
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "CotS|Grab")
+	FVector BiteOffset{FVector::ZeroVector};
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "CotS|Grab")
+	FRotator BitePlayerRotation{FRotator::ZeroRotator};
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "CotS|Grab", meta = (ClampMin = "0"))
 	float CaughtCameraDistance{350.f};
@@ -209,6 +226,7 @@ private:
 	FTimerHandle CaughtPoseTimer{};
 	bool bCaughtPose{};
 	void StartCaughtMontage();
+	void FinishCaught() const;
 
 	UPROPERTY(Transient)
 	TObjectPtr<class ACameraActor> CaughtCameraActor{};

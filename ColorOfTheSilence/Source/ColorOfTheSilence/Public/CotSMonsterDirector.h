@@ -87,6 +87,9 @@ public:
 	UFUNCTION(BlueprintCallable, BlueprintPure, Category = "CotS|Director")
 	float GetNearestMonsterDistance(FVector Location) const;
 
+	UFUNCTION(BlueprintCallable, BlueprintPure, Category = "CotS|Director")
+	float GetInterestAt(FVector Location) const;
+
 	bool GetFurthestSpawnLocation(const FVector& From, FVector& OutLocation) const;
 
 	void RegisterMonster(AMonsterCharacter* Monster);
@@ -148,6 +151,15 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "CotS|Director", meta = (ClampMin = "0"))
 	float KeyCollectedSpeedMultiplier{1.5f};
 
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "CotS|Director|Interest", meta = (ClampMin = "1"))
+	float InterestRadius{1500.f};
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "CotS|Director|Interest", meta = (ClampMin = "0"))
+	float LastSeenInterestStrength{2.f};
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "CotS|Director|Interest", meta = (ClampMin = "0"))
+	float LastSeenInterestSeconds{30.f};
+
 	// A spawn point with no nav mesh inside this box is skipped
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "CotS|Director")
 	FVector SpawnNavProjectExtent{200.0, 200.0, 1000.0};
@@ -165,6 +177,7 @@ private:
 	void ApplySectionEntry();
 	bool bPlayerDetected{};
 	double LastDetectedTime{-1.0e9};
+	FVector LastSeenLocation{FVector::ZeroVector};
 
 	bool IsPlayerHidden() const;
 	bool CanAMonsterSeePlayer(const APawn& Player) const;

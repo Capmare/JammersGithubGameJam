@@ -188,6 +188,7 @@ void AMonsterCharacter::PlayCaughtAnim()
 	if (!CaughtPlayerAnim || !AnimInstance)
 	{
 		UE_LOG(LogCotS, Warning, TEXT("Monster %s: no caught montage plays. CaughtPlayerAnim %s, anim instance %s"), *GetName(), *GetNameSafe(CaughtPlayerAnim), *GetNameSafe(AnimInstance));
+		FinishCaught();
 		return;
 	}
 
@@ -218,25 +219,47 @@ void AMonsterCharacter::PlayCaughtAnim()
 	GetWorldTimerManager().SetTimer(CaughtPoseTimer, this, &AMonsterCharacter::StartCaughtMontage, CaughtCameraBlendSeconds, false);
 }
 
+void AMonsterCharacter::FinishCaught() const
+{
+	if (UCotSObjectiveSubsystem* Objectives{UCotSObjectiveSubsystem::Get(this)}) Objectives->ReportPlayerCaught();
+}
+
 void AMonsterCharacter::StartCaughtMontage()
 {
 	UAnimInstance* AnimInstance{GetMesh()->GetAnimInstance()};
-	if (!CaughtPlayerAnim || !AnimInstance) return;
+	if (!CaughtPlayerAnim || !AnimInstance)
+	{
+		FinishCaught();
+		return;
+	}
 
 	if (HoldingPlayerAnim) AnimInstance->Montage_Stop(0.2f, HoldingPlayerAnim);
 	if (AttackAnim) AnimInstance->Montage_Stop(0.2f, AttackAnim);
 	if (AnimInstance->Montage_Play(CaughtPlayerAnim) <= 0.f)
 	{
 		UE_LOG(LogCotS, Warning, TEXT("Monster %s: caught montage %s failed to play"), *GetName(), *CaughtPlayerAnim->GetName());
+		FinishCaught();
 		return;
 	}
 
 	const float Rate{FMath::Max(CaughtPlayerAnim->RateScale, UE_KINDA_SMALL_NUMBER)};
+
+	const float BiteTime{static_cast<float>(CaughtPlayerAnim->GetSamplingFrameRate().AsSeconds(BiteFrame))};
+	if (!GetMesh()->DoesSocketExist(BiteSocketName))
+	{
+		UE_LOG(LogCotS, Warning, TEXT("Monster %s: the mesh has no socket %s. The player is not moved to the head for the bite."), *GetName(), *BiteSocketName.ToString());
+	}
+	else if (BiteTime >= CaughtPlayerAnim->GetPlayLength())
+	{
+		UE_LOG(LogCotS, Warning, TEXT("Monster %s: bite frame %d (%.2f s) is after the end of %s (%.2f s)."), *GetName(), BiteFrame, BiteTime, *CaughtPlayerAnim->GetName(), CaughtPlayerAnim->GetPlayLength());
+	}
+
 	const float PauseDelay{FMath::Max((CaughtPlayerAnim->GetPlayLength() - CaughtPlayerAnim->BlendOut.GetBlendTime()) / Rate - 0.02f, 0.01f)};
 	UE_LOG(LogCotS, Log, TEXT("Monster %s: caught montage %s plays and holds its last frame after %.2f s"), *GetName(), *CaughtPlayerAnim->GetName(), PauseDelay);
 
 	GetWorldTimerManager().SetTimer(CaughtPoseTimer, FTimerDelegate::CreateWeakLambda(this, [this]()
 	{
+		FinishCaught();
 		UAnimInstance* Instance{GetMesh()->GetAnimInstance()};
 		if (!Instance || !CaughtPlayerAnim || !Instance->Montage_IsPlaying(CaughtPlayerAnim)) return;
 		Instance->Montage_Pause(CaughtPlayerAnim);
@@ -502,9 +525,35 @@ FVector AMonsterCharacter::GetHoldLocation() const
 {
 	const USkeletalMeshComponent* MeshComponent{GetMesh()};
 	const FVector First{MeshComponent->GetSocketLocation(HoldSocketName)};
-	if (SecondHoldSocketName.IsNone() || !MeshComponent->DoesSocketExist(SecondHoldSocketName)) return First;
+	const bool bTwoHands{!SecondHoldSocketName.IsNone() && MeshComponent->DoesSocketExist(SecondHoldSocketName)};
+	const FVector Hands{bTwoHands ? (First + MeshComponent->GetSocketLocation(SecondHoldSocketName)) * 0.5 : First};
 
-	return (First + MeshComponent->GetSocketLocation(SecondHoldSocketName)) * 0.5;
+	const float Alpha{GetBiteAlpha()};
+	if (Alpha <= 0.f || !MeshComponent->DoesSocketExist(BiteSocketName)) return Hands;
+
+	return FMath::Lerp(Hands, MeshComponent->GetSocketTransform(BiteSocketName).TransformPosition(BiteOffset), static_cast<double>(Alpha));
+}
+
+FQuat AMonsterCharacter::GetBiteRotation() const
+{
+	const USkeletalMeshComponent* MeshComponent{GetMesh()};
+	const FQuat Socket{MeshComponent->DoesSocketExist(BiteSocketName) ? MeshComponent->GetSocketQuaternion(BiteSocketName) : GetActorQuat()};
+	return Socket * BitePlayerRotation.Quaternion();
+}
+
+float AMonsterCharacter::GetBiteAlpha() const
+{
+	if (!bCaughtPose || !CaughtPlayerAnim) return 0.f;
+
+	const UAnimInstance* AnimInstance{GetMesh()->GetAnimInstance()};
+	if (!AnimInstance || !AnimInstance->Montage_IsActive(CaughtPlayerAnim)) return 0.f;
+
+	const FFrameRate FrameRate{CaughtPlayerAnim->GetSamplingFrameRate()};
+	const int32 BlendFrames{FMath::Max(BiteBlendFrames, 1)};
+	const float Start{static_cast<float>(FrameRate.AsSeconds(BiteFrame - BlendFrames))};
+	const float Length{static_cast<float>(FrameRate.AsSeconds(BlendFrames))};
+	const float Linear{FMath::Clamp((AnimInstance->Montage_GetPosition(CaughtPlayerAnim) - Start) / Length, 0.f, 1.f)};
+	return FMath::SmoothStep(0.f, 1.f, Linear);
 }
 
 bool AMonsterCharacter::IsStalking() const
