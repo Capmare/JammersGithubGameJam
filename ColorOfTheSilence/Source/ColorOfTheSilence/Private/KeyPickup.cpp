@@ -52,11 +52,6 @@ void AKeyPickup::OnConstruction(const FTransform& Transform)
 {
 	Super::OnConstruction(Transform);
 
-	if (!KeySkeletalMesh->GetSkeletalMeshAsset() && !KeyMesh.IsNull())
-	{
-		if (USkeletalMesh* Mesh{KeyMesh.LoadSynchronous()}) KeySkeletalMesh->SetSkeletalMeshAsset(Mesh);
-		else UE_LOG(LogCotS, Warning, TEXT("Key '%s' cannot load the mesh %s."), *GetName(), *KeyMesh.ToString());
-	}
 }
 
 void AKeyPickup::BeginPlay()
@@ -81,11 +76,9 @@ void AKeyPickup::BeginPlay()
 
 void AKeyPickup::PlayIdleAnim() const
 {
-	UAnimationAsset* Anim{IdleAnim.IsNull() ? KeySkeletalMesh->AnimationData.AnimToPlay.Get() : IdleAnim.LoadSynchronous()};
-	if (!Anim || !KeySkeletalMesh->GetSkeletalMeshAsset()) return;
-
-	KeySkeletalMesh->PlayAnimation(Anim, true);
-	UE_LOG(LogCotS, Verbose, TEXT("Key '%s' loops %s on %s."), *GetName(), *Anim->GetName(), *GetNameSafe(KeySkeletalMesh->GetSkeletalMeshAsset()));
+	if (!KeySkeletalMesh->GetSkeletalMeshAsset()) return;
+	if (!IdleAnim) return;
+	KeySkeletalMesh->PlayAnimation(IdleAnim, true);
 }
 
 void AKeyPickup::PickUp_Implementation(AActor* Interactor)

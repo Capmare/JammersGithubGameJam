@@ -75,10 +75,7 @@ protected:
 
 	// Loops on KeySkeletalMesh from BeginPlay, for example Anim_KeyWingFlap. Empty uses Anim to Play of the mesh, also in a loop
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "CotS|Visual", meta = (AllowPrivateAccess = "true"))
-	TSoftObjectPtr<UAnimationAsset> IdleAnim{FSoftObjectPath{TEXT("/Game/Characters/AdditionalAnim/Anim_KeyWingFlap.Anim_KeyWingFlap")}};
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "CotS|Visual", meta = (AllowPrivateAccess = "true"))
-	TSoftObjectPtr<USkeletalMesh> KeyMesh{FSoftObjectPath{TEXT("/Game/Characters/AdditionalAnim/R_Key.R_Key")}};
+	TObjectPtr<UAnimMontage> IdleAnim{};
 
 	// R_Key has no physics asset, so its bounds ignore the animation and the camera can cull the key
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "CotS|Visual", meta = (AllowPrivateAccess = "true", ClampMin = "1"))

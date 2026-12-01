@@ -65,5 +65,9 @@ public:
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "CotS|Emotes")
 	TObjectPtr<UInputAction> UpEmote{};
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "CotS|Emotes")
+	TObjectPtr<UInputAction> ExitGame{};
+
 	
 };

@@ -176,8 +176,8 @@ private:
 	void PlayEmote(UAnimSequenceBase* Anim);
 	void ResolveEmoteActions();
 	void AddEmoteMappings(class UEnhancedInputLocalPlayerSubsystem& Subsystem);
-	void PlayBackflip() { PlayEmote(BackflipAnim); }
-	void PlayScuba() { PlayEmote(ScubaAnim); }
+	void PlayBackflip() { PlayEmote(Backflip); }
+	void PlayScuba() { PlayEmote(Scuba); }
 	void PlayTwerk() { PlayEmote(TwerkAnim); }
 	void PlayUpEmote() { PlayEmote(UpEmoteAnim); }
 	void StopEmote();
@@ -194,6 +194,7 @@ private:
 	void DebugTogglePaint();
 	void ScheduleNextWorldSwap();
 	void ApplySpeed(float NewSpeed) const;
+	void ExitGame();
 
 	void UpdateAimPreview() const;
 	FVector GetThrowDirection() const;
@@ -230,14 +231,6 @@ private:
 	// Root motion montage. It moves the character, so no physics jump is used
 	UPROPERTY(BlueprintReadWrite, EditAnywhere, meta=(AllowPrivateAccess="true"), Category = "CotS|Jump")
 	TObjectPtr<UAnimMontage> JumpAnim{};
-
-	// A montage or a plain animation. A plain animation plays on EmoteSlotName
-	UPROPERTY(BlueprintReadWrite, EditAnywhere, meta=(AllowPrivateAccess="true"), Category = "CotS|Emotes")
-	TObjectPtr<UAnimSequenceBase> BackflipAnim{};
-
-	UPROPERTY(BlueprintReadWrite, EditAnywhere, meta=(AllowPrivateAccess="true"), Category = "CotS|Emotes")
-	TObjectPtr<UAnimSequenceBase> ScubaAnim{};
-
 	UPROPERTY(BlueprintReadWrite, EditAnywhere, meta=(AllowPrivateAccess="true"), Category = "CotS|Emotes")
 	TObjectPtr<UAnimSequenceBase> UpEmoteAnim{};
 
@@ -557,6 +550,12 @@ private:
 	// Plays once when the stamina reaches 0
 	UPROPERTY(BlueprintReadWrite, EditAnywhere, meta=(AllowPrivateAccess="true"), Category = "CotS|Stamina")
 	TObjectPtr<UAnimMontage> ExhaustedAnim{};
+
+	UPROPERTY(BlueprintReadWrite, EditAnywhere, meta = (AllowPrivateAccess = "true"), Category = "CotS|Stamina")
+	TObjectPtr<UAnimMontage> Backflip{};
+
+	UPROPERTY(BlueprintReadWrite, EditAnywhere, meta = (AllowPrivateAccess = "true"), Category = "CotS|Stamina")
+	TObjectPtr<UAnimMontage> Scuba{};
 
 	// Used only when no ExhaustedAnim is set. The player then stops for a random time between these two values, in seconds
 	UPROPERTY(BlueprintReadWrite, EditAnywhere, meta=(AllowPrivateAccess="true", ClampMin="0"), Category = "CotS|Stamina")

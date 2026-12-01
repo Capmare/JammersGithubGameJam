@@ -31,6 +31,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "Blueprint/UserWidget.h"
 #include "DrawDebugHelpers.h"
+#include "GenericPlatform/GenericPlatformMisc.h"
 
 
 APlayerCharacter::APlayerCharacter()
@@ -39,10 +40,6 @@ APlayerCharacter::APlayerCharacter()
 
 	BackflipKeys = {EKeys::One, EKeys::Gamepad_DPad_Down};
 	ScubaKeys = {EKeys::Two, EKeys::Gamepad_DPad_Left};
-	static ConstructorHelpers::FObjectFinder<UAnimSequenceBase> BackflipFinder(TEXT("/Game/Characters/Player/Anim_Player_BackFlip_Montage.Anim_Player_BackFlip_Montage"));
-	static ConstructorHelpers::FObjectFinder<UAnimSequenceBase> ScubaFinder(TEXT("/Game/Characters/Player/Anim_Player_Scuba_Montage.Anim_Player_Scuba_Montage"));
-	if (BackflipFinder.Succeeded()) BackflipAnim = BackflipFinder.Object;
-	if (ScubaFinder.Succeeded()) ScubaAnim = ScubaFinder.Object;
 
 	bUseControllerRotationYaw = true;
 	GetCharacterMovement()->bOrientRotationToMovement = false;
@@ -354,6 +351,7 @@ void APlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCom
 	if (BackflipAction) EnhancedInput->BindAction(BackflipAction, ETriggerEvent::Started, this, &APlayerCharacter::PlayBackflip);
 	if (ScubaAction) EnhancedInput->BindAction(ScubaAction, ETriggerEvent::Started, this, &APlayerCharacter::PlayScuba);
 	if (UpEmoteAction) EnhancedInput->BindAction(UpEmoteAction, ETriggerEvent::Started, this, &APlayerCharacter::PlayUpEmote);
+	if (InputReference->ExitGame) EnhancedInput->BindAction(InputReference->ExitGame, ETriggerEvent::Started, this, &APlayerCharacter::ExitGame);
 }
 
 void APlayerCharacter::ApplyMovementInput(const FInputActionValue& Value)
@@ -759,6 +757,11 @@ void APlayerCharacter::ScheduleNextWorldSwap()
 void APlayerCharacter::ApplySpeed(const float NewSpeed) const
 {
 	GetCharacterMovement()->MaxWalkSpeed = NewSpeed;
+}
+
+void APlayerCharacter::ExitGame()
+{
+	FGenericPlatformMisc::RequestExit(true);
 }
 
 AActor* APlayerCharacter::FindPickupCandidate()
