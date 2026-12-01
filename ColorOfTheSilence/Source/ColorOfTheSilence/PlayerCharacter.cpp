@@ -90,13 +90,19 @@ void APlayerCharacter::BeginPlay()
 	ApplySpeed(WalkingSpeed);
 	Stamina = MaxStamina;
 
-	const APlayerController* PlayerController{Cast<APlayerController>(GetController())};
+	APlayerController* PlayerController{Cast<APlayerController>(GetController())};
 	if (PlayerController && PlayerController->PlayerCameraManager)
 	{
 		PlayerController->PlayerCameraManager->ViewPitchMin = MinCameraPitch;
 		PlayerController->PlayerCameraManager->ViewPitchMax = MaxCameraPitch;
 	}
 	if (!PlayerController) return;
+
+	// A menu or the end screen can leave the viewport in UI Only with the cursor shown. That state
+	// lives on the viewport, not the level, so it survives a level load. Force it back here, so
+	// gameplay never silently inherits a leftover UI input mode from whatever screen came before it.
+	PlayerController->SetInputMode(FInputModeGameOnly{});
+	PlayerController->SetShowMouseCursor(false);
 
 	if (auto* Subsystem{ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(PlayerController->GetLocalPlayer())})
 	{
