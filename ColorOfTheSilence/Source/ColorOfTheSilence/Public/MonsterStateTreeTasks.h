@@ -56,6 +56,12 @@ struct FCotSPickHidingSpotTaskInstanceData
 	UPROPERTY(EditAnywhere, Category = "Parameter", meta = (ClampMin = "0"))
 	float RecheckSeconds{30.f};
 
+	UPROPERTY(EditAnywhere, Category = "Parameter", meta = (ClampMin = "0"))
+	float MinInterest{0.5f};
+
+	UPROPERTY(EditAnywhere, Category = "Parameter", meta = (ClampMin = "0"))
+	float InterestingRecheckSeconds{8.f};
+
 	UPROPERTY(VisibleAnywhere, Category = "Output")
 	TObjectPtr<AHidingSpot> TargetSpot{};
 

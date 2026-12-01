@@ -1,4 +1,5 @@
 #include "MonsterStateTreeTasks.h"
+#include "SectionVolume.h"
 
 #include "AIController.h"
 #include "CotSMonsterDirector.h"
@@ -53,29 +54,46 @@ EStateTreeRunStatus FCotSPickHidingSpotTask::EnterState(FStateTreeExecutionConte
 		return Nearest;
 	}};
 
-	AHidingSpot* Best{PickNearest(Objectives->GetHidingSpotsInSection(Data.Section), Data.RecheckSeconds)};
-	if (!Best)
+	const UWorld* World{Pawn->GetWorld()};
+	TArray<AHidingSpot*> SectionSpots{Objectives->GetHidingSpotsInSection(Data.Section)};
+	SectionSpots.RemoveAll([World, &Data](const AHidingSpot* Spot)
 	{
-		const TArray<AHidingSpot*> AllSpots{Objectives->GetAllHidingSpots()};
-		Best = PickNearest(AllSpots, Data.RecheckSeconds);
-		if (!Best)
+		return !Spot || ASectionVolume::FindSectionAt(World, Spot->GetInspectLocation()) != Data.Section;
+	});
+
+	AHidingSpot* Best{};
+	float BestInterest{Data.MinInterest};
+	if (const UCotSMonsterDirector* Director{UCotSMonsterDirector::Get(Context.GetOwner())})
+	{
+		for (AHidingSpot* Spot : SectionSpots)
 		{
-			float OldestCheck{-1.f};
-			for (AHidingSpot* Spot : AllSpots)
+			if (Spot->GetSecondsSinceChecked() < Data.InterestingRecheckSeconds) continue;
+			if (const float Interest{Director->GetInterestAt(Spot->GetInspectLocation())}; Interest >= BestInterest)
 			{
-				if (Spot && Spot->GetSecondsSinceChecked() > OldestCheck)
-				{
-					OldestCheck = Spot->GetSecondsSinceChecked();
-					Best = Spot;
-				}
+				BestInterest = Interest;
+				Best = Spot;
 			}
 		}
-		if (Best) UE_LOG(LogCotS, Log, TEXT("ST Pick interest point: no free point in section %d. Fallback to %s in section %d"), Data.Section, *Best->GetName(), Best->GetSection());
+	}
+	if (Best) UE_LOG(LogCotS, Log, TEXT("ST Pick interest point: %s seems interesting (interest %.2f)"), *Best->GetName(), BestInterest);
+
+	if (!Best) Best = PickNearest(SectionSpots, Data.RecheckSeconds);
+	if (!Best)
+	{
+		float OldestCheck{-1.f};
+		for (AHidingSpot* Spot : SectionSpots)
+		{
+			if (Spot->GetSecondsSinceChecked() > OldestCheck)
+			{
+				OldestCheck = Spot->GetSecondsSinceChecked();
+				Best = Spot;
+			}
+		}
 	}
 
 	if (!Best)
 	{
-		UE_LOG(LogCotS, Log, TEXT("ST Pick interest point: the level has no interest point"));
+		UE_LOG(LogCotS, Warning, TEXT("ST Pick interest point: section %d has no interest point inside its section volume"), Data.Section);
 		return EStateTreeRunStatus::Failed;
 	}
 	UE_LOG(LogCotS, Log, TEXT("ST Pick interest point: %s in section %d"), *Best->GetName(), Data.Section);

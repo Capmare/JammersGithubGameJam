@@ -29,6 +29,7 @@
 #include "MonsterCharacter.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Kismet/GameplayStatics.h"
+#include "Blueprint/UserWidget.h"
 #include "DrawDebugHelpers.h"
 
 
@@ -79,6 +80,7 @@ void APlayerCharacter::BeginPlay()
 		OnQTEMissed.Broadcast(Fails, FailLimit);
 	});
 	GetCharacterMovement()->MaxWalkSpeedCrouched = CrouchingSpeed;
+	if (UCotSObjectiveSubsystem* Objectives{UCotSObjectiveSubsystem::Get(this)}) Objectives->OnGameEnded.AddUniqueDynamic(this, &APlayerCharacter::HandleGameEnded);
 	DefaultFieldOfView = PlayerCamera->FieldOfView;
 	DefaultArmLength = IntroEndArmLength;
 	CameraBoom->TargetArmLength = IntroStartArmLength;
@@ -841,6 +843,7 @@ void APlayerCharacter::BeginPickedUp(AMonsterCharacter* Monster)
 
 	bPickedUp = true;
 	PickedUpBy = Monster;
+	PickedUpMeshTransform = GetMesh()->GetRelativeTransform();
 	StruggleProgress = 0.f;
 	StruggleTimeRemaining = StruggleTimeLimit;
 
@@ -910,6 +913,7 @@ void APlayerCharacter::EndPickedUp(const bool bEscaped)
 	GetWorldTimerManager().UnPauseTimer(WorldSwapTimer);
 
 	LogPickedUpTransforms(TEXT("before release"));
+	GetMesh()->SetRelativeLocationAndRotation(PickedUpMeshTransform.GetLocation(), PickedUpMeshTransform.GetRotation());
 	DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
 	SetActorEnableCollision(true);
 
@@ -997,13 +1001,37 @@ void APlayerCharacter::ShowMissPaint()
 	PaintEffect->FlashFull(MissPaintColor, MissPaintSeconds, MissPaintRiseSeconds);
 }
 
+void APlayerCharacter::HandleGameEnded(const EGameOutcome Outcome)
+{
+	APlayerController* PlayerController{Cast<APlayerController>(GetController())};
+	if (!PlayerController || !PlayerController->IsLocalController()) return;
+
+	if (!GameEndWidgetClass)
+	{
+		UE_LOG(LogCotS, Warning, TEXT("Player %s: the game ended (%s), but Game End Widget Class is not set."), *GetName(), *UEnum::GetValueAsString(Outcome));
+		return;
+	}
+
+	if (GameEndWidget) GameEndWidget->RemoveFromParent();
+	GameEndWidget = CreateWidget<UUserWidget>(PlayerController, GameEndWidgetClass);
+	if (!GameEndWidget) return;
+
+	GameEndWidget->AddToViewport(100);
+	FInputModeUIOnly InputMode{};
+	InputMode.SetWidgetToFocus(GameEndWidget->TakeWidget());
+	InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+	PlayerController->SetInputMode(InputMode);
+	PlayerController->SetShowMouseCursor(true);
+	UE_LOG(LogCotS, Log, TEXT("Player %s: shows %s for %s."), *GetName(), *GameEndWidgetClass->GetName(), *UEnum::GetValueAsString(Outcome));
+}
+
 void APlayerCharacter::FailStruggle()
 {
 	StruggleTimeRemaining = 0.f;
 	QTEPrompts->StopPrompts();
-	if (AMonsterCharacter* Monster{PickedUpBy.Get()}) Monster->PlayCaughtAnim();
 	OnCaptureFailed.Broadcast();
-	if (UCotSObjectiveSubsystem* Objectives{UCotSObjectiveSubsystem::Get(this)}) Objectives->ReportPlayerCaught();
+	if (AMonsterCharacter* Monster{PickedUpBy.Get()}) Monster->PlayCaughtAnim();
+	else if (UCotSObjectiveSubsystem* Objectives{UCotSObjectiveSubsystem::Get(this)}) Objectives->ReportPlayerCaught();
 }
 
 void APlayerCharacter::UpdateStruggle(const float DeltaTime)
@@ -1011,6 +1039,7 @@ void APlayerCharacter::UpdateStruggle(const float DeltaTime)
 	if (const AMonsterCharacter* Holder{PickedUpBy.Get()})
 	{
 		SetActorLocation(Holder->GetHoldLocation(), false, nullptr, ETeleportType::TeleportPhysics);
+		ApplyBitePose(*Holder);
 	}
 
 	PickedUpLogTimer += DeltaTime;
@@ -1025,6 +1054,24 @@ void APlayerCharacter::UpdateStruggle(const float DeltaTime)
 
 	StruggleTimeRemaining -= DeltaTime;
 	if (StruggleTimeRemaining <= 0.f) FailStruggle();
+}
+
+void APlayerCharacter::ApplyBitePose(const AMonsterCharacter& Monster) const
+{
+	const float Alpha{Monster.GetBiteAlpha()};
+	if (Alpha <= 0.f)
+	{
+		GetMesh()->SetRelativeLocationAndRotation(PickedUpMeshTransform.GetLocation(), PickedUpMeshTransform.GetRotation());
+		return;
+	}
+
+	const FQuat ActorRotation{GetActorQuat()};
+	const FQuat Upright{ActorRotation * PickedUpMeshTransform.GetRotation()};
+	const FQuat Target{Monster.GetBiteRotation() * PickedUpMeshTransform.GetRotation()};
+	const FQuat Blended{FQuat::Slerp(Upright, Target, Alpha)};
+	const FQuat Delta{Blended * Upright.Inverse()};
+	const FVector Offset{Delta.RotateVector(ActorRotation.RotateVector(PickedUpMeshTransform.GetLocation()))};
+	GetMesh()->SetWorldLocationAndRotation(GetActorLocation() + Offset, Blended);
 }
 
 void APlayerCharacter::DrainStruggle(const float DeltaTime)

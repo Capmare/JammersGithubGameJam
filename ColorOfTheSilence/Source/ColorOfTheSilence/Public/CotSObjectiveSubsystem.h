@@ -26,6 +26,7 @@ enum class EGameOutcome : uint8
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnCotSKeysChanged, int32, Keys, int32, KeysRequired);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnCotSGameWon);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnCotSGameLost);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnCotSGameEnded, EGameOutcome, Outcome);
 
 /**
  * Tracks the keys and the end of the game.
@@ -89,6 +90,9 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "CotS|Objective")
 	FOnCotSGameLost OnGameLost;
 
+	UPROPERTY(BlueprintAssignable, Category = "CotS|Objective")
+	FOnCotSGameEnded OnGameEnded;
+
 
 	UFUNCTION(BlueprintCallable, Category = "CotS|Objective")
 	void RegisterKeySpot(AKeySpot* Spot);
@@ -130,6 +134,9 @@ public:
 
 	UFUNCTION(BlueprintCallable, Category = "CotS|Objective")
 	void ReportPlayerCaught();
+
+	UFUNCTION(BlueprintCallable, Category = "CotS|Objective")
+	bool EndGame(EGameOutcome NewOutcome);
 
 	UFUNCTION(BlueprintCallable, Category = "CotS|Objective")
 	void ResetObjectives();
